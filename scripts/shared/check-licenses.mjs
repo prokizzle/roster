@@ -1,0 +1,312 @@
+#!/usr/bin/env node
+/**
+ * Fails when any npm dependency, in any surface, declares a license outside the allowlist.
+ *
+ * The repository is proprietary and three of its apps ship as store binaries, so a strong
+ * copyleft dependency (GPL, AGPL) bundled into an app would put the whole app under that
+ * license. Nothing checked for one. This reads every tracked `package-lock.json` — there is
+ * one per surface, because dependencies are deliberately not hoisted — and evaluates the
+ * `license` npm recorded for each installed package. No install is needed, so it runs in
+ * milliseconds before `npm ci`.
+ *
+ * A license outside ALLOWED can still be accepted, but only as a reviewed EXCEPTION naming
+ * the package AND the exact license string. If that package later changes its license, the
+ * exception stops matching and the check fails again, which is the point: the review was of
+ * that license, not of the package forever.
+ *
+ * Not covered: CocoaPods and Gradle dependencies (the apps' `ios/` and `android/` are
+ * generated at prebuild), Deno edge-function imports (`deno.lock` records no licenses), and
+ * container base images.
+ *
+ * Trust model: the lockfile's `license` field is taken as npm recorded it from the registry.
+ * The integrity hash covers the tarball, not that field, so a hand-edited lockfile could claim
+ * MIT for a GPL package. That is out of scope on purpose. This guards against copyleft
+ * arriving by accident, and a lockfile edit is part of the reviewed diff, just as an edit to
+ * ALLOWED, EXCEPTIONS or the CI step would be. A post-install check would not raise that bar,
+ * and the `ci` job installs only apps/goodparts, so it would cover one lockfile of five.
+ *
+ * USAGE
+ *   node scripts/check-licenses.mjs          # exit 0 = every package allowed or excepted
+ *   node scripts/check-licenses.mjs --json   # machine-readable violations and stale exceptions
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+/** Permissive licenses whose only obligation is attribution. SPDX identifiers. */
+export const ALLOWED = new Set([
+  '0BSD',
+  'Apache-2.0',
+  'BlueOak-1.0.0',
+  'BSD-2-Clause',
+  'BSD-3-Clause',
+  'CC-BY-4.0',
+  'CC0-1.0',
+  'ISC',
+  'MIT',
+  'MIT-0',
+  'Python-2.0',
+  'Unlicense',
+]);
+
+/** Recorded when a lockfile entry has no `license` field at all. */
+export const NO_LICENSE = 'NONE';
+
+/** Lockfiles of the store-shipped Expo apps. */
+const MOBILE_LOCKFILES = ['apps/becomingone/package-lock.json', 'apps/goodparts/package-lock.json', 'apps/shanks-awareness/package-lock.json'];
+/** Lockfile of the server-rendered web app. */
+const WEB_LOCKFILES = ['apps/goodparts-web/package-lock.json'];
+
+/**
+ * Reviewed packages outside ALLOWED. `name` matches the package name; `license` must equal
+ * the lockfile's string exactly; `lockfiles` lists the only lockfiles the review covers, so a
+ * reason that holds for one surface (sharp's LGPL libvips is fine server-side in
+ * goodparts-web) does not silently bless the same package in a shipped mobile app.
+ */
+export const EXCEPTIONS = [
+  {
+    name: /^lightningcss(-.+)?$/,
+    license: 'MPL-2.0',
+    lockfiles: [...MOBILE_LOCKFILES, 'backend/worker/package-lock.json'],
+    reason:
+      'Build-time CSS compiler pulled in by @expo/metro-config in the Expo apps and by vitest\'s vite (dev only) in the worker; not shipped in any bundle or image, and unmodified, so MPL file-level obligations do not arise.',
+  },
+  {
+    name: /^@sentry\/cli(-.+)?$/,
+    license: 'FSL-1.1-MIT',
+    lockfiles: MOBILE_LOCKFILES,
+    reason:
+      'Build-time source-map upload tool for @sentry/react-native. Functional Source License only restricts building a competing product; each release becomes MIT after two years.',
+  },
+  {
+    name: /^@img\/sharp-libvips-.+$/,
+    license: 'LGPL-3.0-or-later',
+    lockfiles: WEB_LOCKFILES,
+    reason:
+      'libvips, loaded dynamically by sharp under Next.js image optimisation. Runs server-side only and is never distributed, which is what LGPL obligations attach to.',
+  },
+  {
+    name: /^@img\/sharp-win32-.+$/,
+    license: 'Apache-2.0 AND LGPL-3.0-or-later',
+    lockfiles: WEB_LOCKFILES,
+    reason: 'Prebuilt sharp binaries that bundle libvips; same server-side-only reasoning as @img/sharp-libvips-*.',
+  },
+  {
+    name: /^@img\/sharp-wasm32$/,
+    license: 'Apache-2.0 AND LGPL-3.0-or-later AND MIT',
+    lockfiles: WEB_LOCKFILES,
+    reason: 'WebAssembly sharp build that bundles libvips; same server-side-only reasoning as @img/sharp-libvips-*.',
+  },
+  {
+    name: /^exit$/,
+    license: NO_LICENSE,
+    lockfiles: MOBILE_LOCKFILES,
+    reason:
+      'Jest dependency. It declares MIT through the legacy `licenses` array, which npm does not copy into the lockfile.',
+  },
+];
+
+/**
+ * Whether an SPDX expression is satisfied by the allowlist: OR needs one allowed side, AND
+ * needs both, parentheses group. `WITH` exceptions and unknown tokens count as not allowed.
+ */
+export function isAllowedExpression(expression, allowed = ALLOWED) {
+  const tokens = expression.match(/\(|\)|[^\s()]+/g) ?? [];
+  let position = 0;
+
+  const parseTerm = () => {
+    const token = tokens[position++];
+    if (token === '(') {
+      const value = parseOr();
+      if (tokens[position++] !== ')') throw new Error(`Unbalanced parentheses in "${expression}"`);
+      return value;
+    }
+    if (token === undefined || token === ')' || token === 'AND' || token === 'OR') {
+      throw new Error(`Malformed license expression "${expression}"`);
+    }
+    return allowed.has(token);
+  };
+  const parseAnd = () => {
+    let value = parseTerm();
+    while (tokens[position] === 'AND') {
+      position++;
+      value = parseTerm() && value;
+    }
+    return value;
+  };
+  const parseOr = () => {
+    let value = parseAnd();
+    while (tokens[position] === 'OR') {
+      position++;
+      value = parseAnd() || value;
+    }
+    return value;
+  };
+
+  try {
+    const value = parseOr();
+    return position === tokens.length && value;
+  } catch {
+    return false;
+  }
+}
+
+/** The license string npm recorded, normalised: object form to its `type`, absent to NONE. */
+export function licenseOf(entry) {
+  const { license } = entry;
+  if (typeof license === 'string' && license.trim().length > 0) return license.trim();
+  if (license && typeof license === 'object' && typeof license.type === 'string') return license.type;
+  return NO_LICENSE;
+}
+
+/**
+ * Installed third-party packages from a lockfile v2/v3 `packages` map. Skips the root entry,
+ * symlinked workspaces, and first-party `file:` packages (paths outside node_modules).
+ */
+export function lockfilePackages(text) {
+  const lock = JSON.parse(text);
+  const { lockfileVersion, packages } = lock;
+  // A v1 lockfile has only a nested `dependencies` tree; reading it as an empty `packages`
+  // map would report a pass over nothing, so refuse it instead.
+  // Anything newer than v3 is an unknown format, so refuse that too rather than guess.
+  if (lockfileVersion !== 2 && lockfileVersion !== 3) {
+    throw new Error(
+      `unsupported lockfileVersion ${JSON.stringify(lockfileVersion)}; regenerate it with npm 7+ (lockfileVersion 2 or 3)`,
+    );
+  }
+  if (!packages || typeof packages !== 'object' || Array.isArray(packages)) {
+    throw new Error(`lockfileVersion ${lockfileVersion} but no \`packages\` map; the lockfile cannot be checked`);
+  }
+  return Object.entries(packages)
+    .filter(([key, entry]) => key.includes('node_modules/') && !entry.link)
+    .map(([key, entry]) => ({
+      name: key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length),
+      version: entry.version ?? '(unknown)',
+      license: licenseOf(entry),
+      dev: entry.dev === true,
+    }));
+}
+
+export function matchingException(pkg, lockfile, exceptions = EXCEPTIONS) {
+  return (
+    exceptions.find(
+      (exception) =>
+        exception.name.test(pkg.name) && exception.license === pkg.license && exception.lockfiles.includes(lockfile),
+    ) ?? null
+  );
+}
+
+/** An exception without a lockfile scope would apply everywhere, so refuse it outright. */
+function assertScoped(exceptions) {
+  for (const { name, license, lockfiles } of exceptions) {
+    if (!Array.isArray(lockfiles) || lockfiles.length === 0) {
+      throw new Error(`exception ${name} (${license}) must list the lockfiles it covers`);
+    }
+  }
+}
+
+/**
+ * Checks every lockfile. Returns the violations, and the exceptions nothing matched so a
+ * removed dependency's exception can be deleted rather than lingering as a silent pass.
+ */
+export function checkLockfiles(lockfiles, { allowed = ALLOWED, exceptions = EXCEPTIONS } = {}) {
+  assertScoped(exceptions);
+  const violations = [];
+  const used = new Set();
+  for (const { label, text } of lockfiles) {
+    let packages;
+    try {
+      packages = lockfilePackages(text);
+    } catch (error) {
+      throw new Error(`${label}: ${error.message}`);
+    }
+    for (const pkg of packages) {
+      if (isAllowedExpression(pkg.license, allowed)) continue;
+      const exception = matchingException(pkg, label, exceptions);
+      if (exception) {
+        used.add(exception);
+        continue;
+      }
+      violations.push({ lockfile: label, ...pkg });
+    }
+  }
+  const unusedExceptions = exceptions.filter((exception) => !used.has(exception));
+  return { violations, unusedExceptions };
+}
+
+/** Every tracked package-lock.json, from git so untracked checkouts under node_modules are ignored. */
+export function trackedLockfiles(root) {
+  const output = execFileSync('git', ['ls-files', '-z', '--', ':(glob)**/package-lock.json', 'package-lock.json'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  return output
+    .split('\0')
+    .filter(Boolean)
+    .sort()
+    .map((label) => ({ label, text: readFileSync(path.join(root, label), 'utf8') }));
+}
+
+export function formatViolations(violations) {
+  const lines = [`${violations.length} package(s) declare a license outside the allowlist:`];
+  for (const v of violations) {
+    lines.push(`  ${v.lockfile}: ${v.name}@${v.version} — ${v.license}${v.dev ? ' (dev)' : ''}`);
+  }
+  lines.push(
+    'Replace the dependency, or, after review, add an exception with its reason to EXCEPTIONS in scripts/check-licenses.mjs.',
+  );
+  return lines.join('\n');
+}
+
+/**
+ * Renders a check result. In --json mode stdout carries only the JSON document; notes about
+ * stale exceptions live inside it (and on stderr), never appended to stdout.
+ */
+export function report({ lockfiles, violations, unusedExceptions }, { json = false } = {}) {
+  const stdout = [];
+  const stderr = [];
+  const notes = unusedExceptions.map(
+    ({ name, license }) => `note: exception ${name} (${license}) matched nothing and can be removed.`,
+  );
+  if (json) {
+    const stale = unusedExceptions.map(({ name, license }) => ({ name: String(name), license }));
+    stdout.push(JSON.stringify({ violations, unusedExceptions: stale }, null, 2));
+    stderr.push(...notes);
+  } else {
+    stdout.push(...notes);
+  }
+  if (violations.length > 0) {
+    stderr.push(formatViolations(violations));
+  } else if (!json) {
+    stdout.push(`Licenses OK across ${lockfiles.length} lockfiles: ${lockfiles.map((l) => l.label).join(', ')}.`);
+  }
+  const join = (lines) => (lines.length > 0 ? `${lines.join('\n')}\n` : '');
+  return { stdout: join(stdout), stderr: join(stderr), exitCode: violations.length > 0 ? 1 : 0 };
+}
+
+function main(argv) {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const lockfiles = trackedLockfiles(root);
+  if (lockfiles.length === 0) {
+    process.stderr.write('No tracked package-lock.json found; refusing to report a pass over nothing.\n');
+    process.exit(1);
+  }
+  let result;
+  try {
+    result = checkLockfiles(lockfiles);
+  } catch (error) {
+    process.stderr.write(`License check failed: ${error.message}\n`);
+    process.exit(1);
+  }
+  const { stdout, stderr, exitCode } = report({ lockfiles, ...result }, { json: argv.includes('--json') });
+  process.stdout.write(stdout);
+  process.stderr.write(stderr);
+  // exitCode rather than exit(), so a piped --json document is flushed in full.
+  process.exitCode = exitCode;
+}
+
+// Same run-directly idiom as backend/scripts/check-*.mjs.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2));
+}
