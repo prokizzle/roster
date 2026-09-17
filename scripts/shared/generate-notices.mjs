@@ -28,7 +28,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { inventory } from './check-licenses.mjs';
+import { electedLicense, inventory } from './check-licenses.mjs';
 
 /**
  * Which filenames count as license text, pinned deliberately.
@@ -147,13 +147,17 @@ export function buildNotices(packages, packageRoot) {
   for (const pkg of shipped) {
     const text = findLicenseText(packageRoot, pkg.path);
     let id = null;
+    // The ELECTED license, not the raw expression. A notices screen printing
+    // "node-forge — (BSD-3-Clause OR GPL-2.0)" tells the reader nothing about which grant this
+    // product relies on; the election is recorded and reviewed in LICENSE_CHOICES (GOO-641).
+    const license = electedLicense(pkg);
     if (text === null) {
-      withoutText.push({ name: pkg.name, version: pkg.version, license: pkg.license });
+      withoutText.push({ name: pkg.name, version: pkg.version, license });
     } else {
       id = textId(text);
       texts[id] = text;
     }
-    entries.push({ name: pkg.name, version: pkg.version, license: pkg.license, text: id });
+    entries.push({ name: pkg.name, version: pkg.version, license, text: id });
   }
   const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   const byNameVersion = (a, b) => compare(a.name, b.name) || compare(a.version, b.version);

@@ -187,6 +187,35 @@ describe('buildNotices', () => {
     assert.deepEqual(buildNotices(packages, darwin), buildNotices(packages, linux));
   });
 
+  it('applies the recorded licence election to its output, in both packages and withoutText', () => {
+    // buildNotices calls electedLicense; without an assertion HERE, a regression removing that
+    // call leaves every test green while the acknowledgements data reverts to raw compound
+    // expressions like "(BSD-3-Clause OR GPL-2.0)", which tell a reader nothing.
+    const root = modulesFixture([['node_modules/node-forge', { LICENSE: 'forge dual text' }]]);
+    const notices = buildNotices(
+      [
+        pkg('node-forge', { license: '(BSD-3-Clause OR GPL-2.0)' }),
+        // ships no licence file, so it lands in withoutText - which must carry the election too
+        pkg('fb-dotslash', { license: '(MIT OR Apache-2.0)' }),
+      ],
+      root,
+    );
+    assert.deepEqual(
+      notices.packages.map((p) => [p.name, p.license]),
+      [
+        ['fb-dotslash', 'MIT'],
+        ['node-forge', 'BSD-3-Clause'],
+      ],
+    );
+    assert.deepEqual(notices.withoutText, [{ name: 'fb-dotslash', version: '1.0.0', license: 'MIT' }]);
+  });
+
+  it('leaves a conjunctive expression intact, because it elects nothing', () => {
+    const root = modulesFixture([['node_modules/@expo-google-fonts/material-symbols', { LICENSE: 'mit wrapper' }]]);
+    const notices = buildNotices([pkg('@expo-google-fonts/material-symbols', { license: 'MIT AND Apache-2.0' })], root);
+    assert.equal(notices.packages[0].license, 'MIT AND Apache-2.0');
+  });
+
   it('is stable across runs and independent of input order', () => {
     const root = modulesFixture([
       ['node_modules/a', { LICENSE: 'ta' }],

@@ -5,9 +5,12 @@ import { fileURLToPath } from 'node:url';
 
 import {
   EXCEPTIONS,
+  LICENSE_CHOICES,
   NO_LICENSE,
   checkLockfiles,
+  electedLicense,
   inventory,
+  isCompound,
   isAllowedExpression,
   licenseOf,
   lockfilePackages,
@@ -340,6 +343,65 @@ describe('renderInventory', () => {
     assert.deepEqual(parsed.lockfiles[0].packages, [
       { name: 'gpl-lib', path: 'node_modules/gpl-lib', version: '1.0.0', license: 'GPL-3.0-only', dev: false, optional: false, devOptional: false, os: null, cpu: null },
     ]);
+  });
+});
+
+describe('LICENSE_CHOICES', () => {
+  it('elects the permissive side of a disjunctive expression', () => {
+    assert.equal(electedLicense({ name: 'node-forge', license: '(BSD-3-Clause OR GPL-2.0)' }), 'BSD-3-Clause');
+    assert.equal(electedLicense({ name: 'type-fest', license: '(MIT OR CC0-1.0)' }), 'MIT');
+    assert.equal(electedLicense({ name: 'fb-dotslash', license: '(MIT OR Apache-2.0)' }), 'MIT');
+  });
+
+  it('elects nothing for a conjunctive expression, because every side applies at once', () => {
+    const material = { name: '@expo-google-fonts/material-symbols', license: 'MIT AND Apache-2.0' };
+    assert.equal(electedLicense(material), 'MIT AND Apache-2.0');
+    const choice = LICENSE_CHOICES.find((c) => c.expression === 'MIT AND Apache-2.0');
+    assert.equal(choice.kind, 'conjunctive');
+  });
+
+  it('leaves a simple license untouched', () => {
+    assert.equal(electedLicense({ name: 'react', license: 'MIT' }), 'MIT');
+  });
+
+  it('only applies an election to the packages it was reviewed for', () => {
+    // The reason recorded for node-forge is about node-forge's own LICENSE file. It must not
+    // silently bless some other package that happens to carry the same expression.
+    assert.equal(electedLicense({ name: 'some-other-pkg', license: '(BSD-3-Clause OR GPL-2.0)' }), '(BSD-3-Clause OR GPL-2.0)');
+  });
+
+  it('records a reason and a kind for every election', () => {
+    for (const choice of LICENSE_CHOICES) {
+      assert.ok(choice.reason && choice.reason.length > 40, `${choice.expression} needs a real reason`);
+      assert.ok(['disjunctive', 'conjunctive'].includes(choice.kind), `${choice.expression} needs a kind`);
+      if (choice.kind === 'conjunctive') {
+        assert.equal(choice.elected, choice.expression, 'a conjunctive expression elects nothing');
+      } else {
+        assert.equal(isCompound(choice.elected), false, 'a disjunctive election must name ONE license');
+      }
+    }
+  });
+});
+
+describe('every compound license in the repository is accounted for', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('has an election or an exception for each, so a new dual-licensed dependency cannot land unreviewed', () => {
+    // The gate this closes: isAllowedExpression accepts `(X OR MIT)` silently on the permissive
+    // side, so before this test a new dual-licensed dependency reached production with nobody
+    // choosing which grant the product relies on — and a notices screen publishes that choice.
+    const unaccounted = [];
+    for (const { label, text } of trackedLockfiles(root)) {
+      for (const pkg of lockfilePackages(text)) {
+        if (!isCompound(pkg.license) || pkg.license === NO_LICENSE) continue;
+        const elected = LICENSE_CHOICES.some((c) => c.expression === pkg.license && c.packages.test(pkg.name));
+        const excepted = EXCEPTIONS.some(
+          (e) => e.name.test(pkg.name) && e.license === pkg.license && e.lockfiles.includes(label),
+        );
+        if (!elected && !excepted) unaccounted.push(`${label}: ${pkg.name} — ${pkg.license}`);
+      }
+    }
+    assert.deepEqual([...new Set(unaccounted)], [], 'compound licenses with no recorded election or exception');
   });
 });
 

@@ -119,6 +119,70 @@ export const EXCEPTIONS = [
 ];
 
 /**
+ * Elections for compound SPDX expressions (GOO-641).
+ *
+ * WHY THIS IS NOT AN `EXCEPTIONS` ENTRY. An exception is consulted only when a license falls
+ * OUTSIDE the allowlist. All four expressions below are already accepted by
+ * `isAllowedExpression` — an OR whose permissive side is allowed, or an AND whose sides all
+ * are — so `checkLockfiles` never reaches for an exception, the entry would report as UNUSED,
+ * and the repo test that asserts no stale exceptions would fail. The mechanisms are not
+ * interchangeable: EXCEPTIONS records "we accept this despite the allowlist", this records
+ * "the allowlist accepts it, and here is WHICH grant we rely on".
+ *
+ * It matters because a notices screen publishes the answer. Printing
+ * "node-forge — (BSD-3-Clause OR GPL-2.0)" tells a reader nothing about which grant this
+ * product takes; printing "BSD-3-Clause" is an assertion, and it should be a recorded one.
+ *
+ * A disjunctive election picks a side. A conjunctive expression elects nothing: every listed
+ * license applies at once, and all of their obligations do too.
+ */
+export const LICENSE_CHOICES = [
+  {
+    expression: '(BSD-3-Clause OR GPL-2.0)',
+    kind: 'disjunctive',
+    elected: 'BSD-3-Clause',
+    packages: /^node-forge$/,
+    reason:
+      "Upstream's own LICENSE says so: \"You may use the Forge project under the terms of either the BSD License or the GNU General Public License (GPL) Version 2. The BSD License is recommended for most projects.\" Production in all three shipped apps, so the GPL side is the one that would matter, and it is expressly not required.",
+  },
+  {
+    expression: '(MIT OR CC0-1.0)',
+    kind: 'disjunctive',
+    elected: 'MIT',
+    packages: /^type-fest$/,
+    reason:
+      'The package ships a single `license` file containing the MIT text and Sindre Sorhus\'s copyright, so MIT is the grant actually documented in the tarball. Production in all three apps at 0.21.3 and 0.7.1; 4.41.0 is dev-only in BecomingOne.',
+  },
+  {
+    expression: '(MIT OR Apache-2.0)',
+    kind: 'disjunctive',
+    elected: 'MIT',
+    packages: /^fb-dotslash$/,
+    reason:
+      'MIT elected as the simpler grant: Apache-2.0 would add a NOTICE propagation duty for no benefit here. The package ships NO license file of any name, so the text has to come from upstream — tracked with the other textless packages in GOO-642.',
+  },
+  {
+    expression: 'MIT AND Apache-2.0',
+    kind: 'conjunctive',
+    elected: 'MIT AND Apache-2.0',
+    packages: /^@expo-google-fonts\/material-symbols$/,
+    reason:
+      'Not a choice. The wrapper is MIT (LICENSE, "Copyright (c) 2020 Expo") and the font itself is Apache-2.0 (LICENSE_FONT, 11,357 bytes), so BOTH sets of obligations apply and both texts must ship. The notices generator currently captures only LICENSE, so the Apache text is still missing — handed to GOO-642, which owns Apache NOTICE propagation.',
+  },
+];
+
+/** The license a package is published under, after any recorded election. */
+export function electedLicense(pkg) {
+  const choice = LICENSE_CHOICES.find((c) => c.expression === pkg.license && c.packages.test(pkg.name));
+  return choice ? choice.elected : pkg.license;
+}
+
+/** An SPDX expression with more than one license in it. */
+export function isCompound(expression) {
+  return !/^[A-Za-z0-9.\-+]+$/.test(expression.trim());
+}
+
+/**
  * Whether an SPDX expression is satisfied by the allowlist: OR needs one allowed side, AND
  * needs both, parentheses group. `WITH` exceptions and unknown tokens count as not allowed.
  */
