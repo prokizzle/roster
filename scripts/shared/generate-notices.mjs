@@ -132,11 +132,30 @@ export function findLicenseText(packageRoot, lockfilePath) {
 
 const textId = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16);
 
+/** The key an Apache-2.0 NOTICE override is recorded under. */
+const noticeKey = (pkg) => `${pkg.name}@${pkg.version}`;
+
+/**
+ * Overrides whose package@version is not in the shipped set any more.
+ *
+ * Apache-2.0 section 4(d) obliges propagating the NOTICE of the version actually distributed, and
+ * an upstream can add, change or drop one between releases. Keying on name@version means a bump
+ * simply stops matching — which is the safe direction, but it would be silent. This makes it
+ * loud: a stale key means the recorded sweep describes something no longer shipped, and the
+ * upstream needs re-checking at the new version.
+ */
+export function staleNoticeKeys(packages, overrides) {
+  const shipped = new Set(packages.filter(shipsToUsers).map(noticeKey));
+  return Object.keys(overrides)
+    .filter((key) => !shipped.has(key))
+    .sort();
+}
+
 /**
  * Builds the notices document. Texts are deduplicated — the same MIT body appears hundreds of
  * times across a tree, and shipping one copy per package would multiply ~500 KB by a thousand.
  */
-export function buildNotices(packages, packageRoot) {
+export function buildNotices(packages, packageRoot, noticeOverrides = {}) {
   const shipped = packages.filter(shipsToUsers);
   const platformSpecific = packages
     .filter((pkg) => pkg.dev !== true && isHostBinary(pkg))
@@ -157,7 +176,11 @@ export function buildNotices(packages, packageRoot) {
       id = textId(text);
       texts[id] = text;
     }
-    entries.push({ name: pkg.name, version: pkg.version, license, text: id });
+    // Apache-2.0 section 4(d): propagate the upstream NOTICE when the Work includes one. Which
+    // upstreams do is recorded in scripts/apache-notice-sweep.json — 1 of 23 for this tree — and
+    // cannot be answered from the installed tarball, which usually omits it.
+    const notice = noticeOverrides[noticeKey(pkg)]?.text ?? null;
+    entries.push({ name: pkg.name, version: pkg.version, license, notice, text: id });
   }
   const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   const byNameVersion = (a, b) => compare(a.name, b.name) || compare(a.version, b.version);
@@ -171,6 +194,7 @@ export function buildNotices(packages, packageRoot) {
       withoutText: withoutText.length,
       uniqueTexts: Object.keys(texts).length,
       platformSpecific: platformSpecific.length,
+      notices: entries.filter((e) => e.notice !== null).length,
     },
     platformSpecific,
     packages: entries,
@@ -204,8 +228,24 @@ function main(argv) {
   const label = path.relative(root, path.resolve(root, lockfile));
   const text = readFileSync(path.resolve(root, lockfile), 'utf8');
   const [surface] = inventory([{ label, text }]).lockfiles;
+  // The recorded Apache-2.0 NOTICE sweep (GOO-642). Its verdicts are per UPSTREAM, because
+  // section 4(d) only bites when the upstream Work includes a NOTICE — and that cannot be read
+  // off the installed tarball, which usually omits one the repository does publish.
+  const sweep = JSON.parse(readFileSync(path.join(root, 'scripts/apache-notice-sweep.json'), 'utf8'));
+  const overrides = sweep.notices ?? {};
+
+  const stale = staleNoticeKeys(surface.packages, overrides);
+  if (stale.length > 0) {
+    process.stderr.write(
+      `The NOTICE sweep records ${stale.join(', ')}, which is no longer in the shipped set.\n` +
+        'Apache-2.0 4(d) applies to the version actually distributed, so re-check that upstream at the\n' +
+        'installed version and update scripts/apache-notice-sweep.json.\n',
+    );
+    process.exit(1);
+  }
+
   // Lockfile paths are relative to the app root, which is node_modules' parent.
-  const notices = buildNotices(surface.packages, path.dirname(modulesDir));
+  const notices = buildNotices(surface.packages, path.dirname(modulesDir), overrides);
   const document = `${JSON.stringify({ lockfile: label, ...notices }, null, 2)}\n`;
   const outPath = path.resolve(root, out);
 
@@ -221,9 +261,10 @@ function main(argv) {
   }
 
   writeFileSync(outPath, document, 'utf8');
-  const { packages, withText, withoutText, uniqueTexts } = notices.coverage;
+  const { packages, withText, withoutText, uniqueTexts, notices: noticeCount } = notices.coverage;
   process.stdout.write(
-    `${out}: ${packages} shipped packages, ${withText} with license text, ${withoutText} without, ${uniqueTexts} unique texts.\n`,
+    `${out}: ${packages} shipped packages, ${withText} with license text, ${withoutText} without, ` +
+      `${uniqueTexts} unique texts, ${noticeCount} Apache NOTICE(s).\n`,
   );
 }
 

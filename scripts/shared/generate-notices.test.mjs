@@ -11,6 +11,7 @@ import {
   findLicenseText,
   isHostBinary,
   shipsToUsers,
+  staleNoticeKeys,
 } from './generate-notices.mjs';
 
 /**
@@ -239,7 +240,49 @@ describe('buildNotices', () => {
       withoutText: 1,
       uniqueTexts: 1,
       platformSpecific: 0,
+      notices: 0,
     });
+  });
+});
+
+describe('Apache-2.0 NOTICE overrides', () => {
+  const OVERRIDES = {
+    'xcode@3.0.1': { upstream: 'github:apache/cordova-node-xcode', url: 'https://example/NOTICE', text: 'Apache Cordova\nCopyright 2012-2020' },
+  };
+
+  it('attaches a captured NOTICE to the package it was captured for', () => {
+    const root = modulesFixture([['node_modules/xcode', { LICENSE: 'apache license body' }]]);
+    const notices = buildNotices([pkg('xcode', { version: '3.0.1', license: 'Apache-2.0' })], root, OVERRIDES);
+    assert.equal(notices.packages[0].notice, 'Apache Cordova\nCopyright 2012-2020');
+    assert.equal(notices.coverage.notices, 1);
+  });
+
+  it('does not attach a NOTICE to a package that has none', () => {
+    const root = modulesFixture([['node_modules/react', { LICENSE: 'mit' }]]);
+    const notices = buildNotices([pkg('react')], root, OVERRIDES);
+    assert.equal(notices.packages[0].notice, null);
+    assert.equal(notices.coverage.notices, 0);
+  });
+
+  it('stops matching when the version moves, so a bump cannot silently carry stale attribution', () => {
+    // The whole point of keying on name@version. Apache 4(d) obliges propagating the NOTICE of
+    // the version actually distributed; an upstream can add, change or drop one between releases.
+    const root = modulesFixture([['node_modules/xcode', { LICENSE: 'apache license body' }]]);
+    const bumped = buildNotices([pkg('xcode', { version: '3.1.0', license: 'Apache-2.0' })], root, OVERRIDES);
+    assert.equal(bumped.packages[0].notice, null);
+  });
+
+  it('reports an override whose package@version is no longer installed', () => {
+    // Silent staleness is the failure this guards: the sweep said "xcode@3.0.1 has a NOTICE", the
+    // dependency moved, and the record now describes something that is not shipped.
+    const installed = [pkg('xcode', { version: '3.1.0', license: 'Apache-2.0' })];
+    assert.deepEqual(staleNoticeKeys(installed, OVERRIDES), ['xcode@3.0.1']);
+    assert.deepEqual(staleNoticeKeys([pkg('xcode', { version: '3.0.1', license: 'Apache-2.0' })], OVERRIDES), []);
+  });
+
+  it('treats a dev-only package as not installed for staleness purposes', () => {
+    const devOnly = [pkg('xcode', { version: '3.0.1', license: 'Apache-2.0', dev: true })];
+    assert.deepEqual(staleNoticeKeys(devOnly, OVERRIDES), ['xcode@3.0.1']);
   });
 });
 
