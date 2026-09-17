@@ -26,8 +26,19 @@
  * and the `ci` job installs only apps/goodparts, so it would cover one lockfile of five.
  *
  * USAGE
- *   node scripts/check-licenses.mjs          # exit 0 = every package allowed or excepted
- *   node scripts/check-licenses.mjs --json   # machine-readable violations and stale exceptions
+ *   node scripts/check-licenses.mjs              # exit 0 = every package allowed or excepted
+ *   node scripts/check-licenses.mjs --json       # machine-readable violations and stale exceptions
+ *   node scripts/check-licenses.mjs --inventory  # every installed package, per lockfile
+ *
+ * INVENTORY MODE reports WHAT IS INSTALLED; the default and --json report WHETHER IT IS
+ * ALLOWED. They are deliberately separate: --inventory exits 0 even when a package sits
+ * outside the allowlist, because a notices generator needs the full picture including the
+ * package that is about to fail the gate. Running the gate is still the gate's job, and the
+ * CI step that does it is unchanged.
+ *
+ * The inventory carries no license TEXT. No lockfile records it — the field union across
+ * every tracked lockfile here has `license` and nothing else — so text has to be harvested
+ * from `node_modules` on disk, which needs an install and is a separate step (GOO-639).
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -153,6 +164,9 @@ export function isAllowedExpression(expression, allowed = ALLOWED) {
 }
 
 /** The license string npm recorded, normalised: object form to its `type`, absent to NONE. */
+/** Byte-order comparison. Not localeCompare: CI and a laptop must sort identically. */
+const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 export function licenseOf(entry) {
   const { license } = entry;
   if (typeof license === 'string' && license.trim().length > 0) return license.trim();
@@ -163,8 +177,15 @@ export function licenseOf(entry) {
 /**
  * Installed third-party packages from a lockfile v2/v3 `packages` map. Skips the root entry,
  * symlinked workspaces, and first-party `file:` packages (paths outside node_modules).
+ *
+ * That exclusion is deliberate twice over. For the license gate, our own code is not a
+ * dependency whose license we are policing. For the inventory that feeds a notices screen it
+ * matters more: `@feelingmindful/meditation-audio` and `meditation-popup` appear here as
+ * `link: true` entries pointing at `packages/...` and `../becomingone/packages/...`, and
+ * they are first-party proprietary modules. Listing them as third-party notices would
+ * publish our own code to users under whatever their package.json happens to declare.
  */
-export function lockfilePackages(text) {
+function lockfileEntries(text) {
   const lock = JSON.parse(text);
   const { lockfileVersion, packages } = lock;
   // A v1 lockfile has only a nested `dependencies` tree; reading it as an empty `packages`
@@ -185,7 +206,18 @@ export function lockfilePackages(text) {
       version: entry.version ?? '(unknown)',
       license: licenseOf(entry),
       dev: entry.dev === true,
+      optional: entry.optional === true,
+      devOptional: entry.devOptional === true,
     }));
+}
+
+/**
+ * The gate's view: name, version, license and the strict `dev` flag, and nothing else. Kept as
+ * a projection so that adding a field for the inventory cannot change what a violation looks
+ * like in `--json` or in formatViolations.
+ */
+export function lockfilePackages(text) {
+  return lockfileEntries(text).map(({ name, version, license, dev }) => ({ name, version, license, dev }));
 }
 
 export function matchingException(pkg, lockfile, exceptions = EXCEPTIONS) {
@@ -233,6 +265,67 @@ export function checkLockfiles(lockfiles, { allowed = ALLOWED, exceptions = EXCE
   }
   const unusedExceptions = exceptions.filter((exception) => !used.has(exception));
   return { violations, unusedExceptions };
+}
+
+/**
+ * Every installed third-party package, grouped by the lockfile it came from.
+ *
+ * Grouped rather than flattened because the surfaces ship separately: GoodParts, BecomingOne
+ * and Shanks Awareness are three store binaries with three dependency sets, and each one's
+ * notices screen must list its own. Flattening here would force the caller to re-separate.
+ *
+ * Ordering is stable and TOTAL, so a regenerated inventory diffs against the last one instead
+ * of churning. A CI staleness gate depends on that (GOO-640), and `Object.entries` order does
+ * not survive a lockfile being rewritten.
+ *
+ * npm's three reachability flags are emitted verbatim rather than collapsed into one, because
+ * collapsing them would be wrong in both directions. `dev` means strictly inside the
+ * devDependencies tree. `optional` means strictly inside the optionalDependencies tree.
+ * `devOptional` means BOTH a dev dependency and an optional dependency of a non-dev
+ * dependency — so it is neither cleanly dev nor cleanly runtime, and 173 of GoodParts' 1057
+ * packages carry it. Folding devOptional into `dev` would drop packages a production install
+ * can legitimately pull in; leaving it as `dev: false` implies a runtime dependency it may not
+ * be. Which of these belong on a notices screen is the generator's decision to make
+ * explicitly (GOO-639), not this function's to make silently.
+ */
+export function inventory(lockfiles) {
+  // A TOTAL order over every emitted field. Name and version alone are not unique: semver@6.3.1
+  // appears eleven times in apps/becomingone/package-lock.json, some entries `dev` and some not,
+  // because npm hoists a separate copy under each dependent. A comparator returning 0 for those
+  // would leave their relative order to `Object.entries`, so a lockfile rewrite could churn the
+  // inventory even though two runs over the same file still compared equal.
+  const order = (p) => [p.name, p.version, p.license, String(p.dev), String(p.optional), String(p.devOptional)];
+  const byRecord = (a, b) => {
+    const left = order(a);
+    const right = order(b);
+    for (let i = 0; i < left.length; i += 1) {
+      const c = compare(left[i], right[i]);
+      if (c !== 0) return c;
+    }
+    return 0;
+  };
+  return {
+    lockfiles: [...lockfiles]
+      .sort((a, b) => compare(a.label, b.label))
+      .map(({ label, text }) => {
+        let packages;
+        try {
+          packages = lockfileEntries(text);
+        } catch (error) {
+          throw new Error(`${label}: ${error.message}`);
+        }
+        return { lockfile: label, packages: packages.sort(byRecord) };
+      }),
+  };
+}
+
+/**
+ * Renders an inventory. stdout carries only the JSON document, so it can be piped straight
+ * into a generator. Exit code is 0 regardless of what the licenses are — see the note on
+ * inventory mode at the top of this file.
+ */
+export function renderInventory(result) {
+  return { stdout: `${JSON.stringify(result, null, 2)}\n`, stderr: '', exitCode: 0 };
 }
 
 /** Every tracked package-lock.json, from git so untracked checkouts under node_modules are ignored. */
@@ -291,6 +384,18 @@ function main(argv) {
   if (lockfiles.length === 0) {
     process.stderr.write('No tracked package-lock.json found; refusing to report a pass over nothing.\n');
     process.exit(1);
+  }
+  if (argv.includes('--inventory')) {
+    let rendered;
+    try {
+      rendered = renderInventory(inventory(lockfiles));
+    } catch (error) {
+      process.stderr.write(`License inventory failed: ${error.message}\n`);
+      process.exit(1);
+    }
+    process.stdout.write(rendered.stdout);
+    process.exitCode = rendered.exitCode;
+    return;
   }
   let result;
   try {

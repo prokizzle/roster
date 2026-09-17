@@ -7,9 +7,11 @@ import {
   EXCEPTIONS,
   NO_LICENSE,
   checkLockfiles,
+  inventory,
   isAllowedExpression,
   licenseOf,
   lockfilePackages,
+  renderInventory,
   report,
   trackedLockfiles,
 } from './check-licenses.mjs';
@@ -75,6 +77,13 @@ describe('lockfilePackages', () => {
       { name: 'a', version: '1.0.0', license: 'MIT', dev: false },
       { name: '@scope/b', version: '2.0.0', license: 'ISC', dev: true },
     ]);
+  });
+
+  it('keeps the gate projection to four fields, so a violation shape cannot drift', () => {
+    const packages = lockfilePackages(
+      lock({ 'node_modules/a': { version: '1.0.0', license: 'MIT', devOptional: true, optional: true } }),
+    );
+    assert.deepEqual(packages, [{ name: 'a', version: '1.0.0', license: 'MIT', dev: false }]);
   });
 
   it('refuses a v1 lockfile instead of reading it as empty', () => {
@@ -190,6 +199,142 @@ describe('report', () => {
     assert.match(stdout, /^note: exception .*\nLicenses OK across 1 lockfiles: l\.\n$/);
     assert.equal(stderr, '');
     assert.equal(exitCode, 0);
+  });
+});
+
+describe('inventory', () => {
+  it('returns every installed package per lockfile, keeping the surfaces apart', () => {
+    const result = inventory([
+      { label: 'b/package-lock.json', text: lock({ 'node_modules/z': { version: '1.0.0', license: 'MIT' } }) },
+      { label: 'a/package-lock.json', text: lock({ 'node_modules/y': { version: '2.0.0', license: 'ISC', dev: true } }) },
+    ]);
+    assert.deepEqual(result, {
+      lockfiles: [
+        {
+          lockfile: 'a/package-lock.json',
+          packages: [{ name: 'y', version: '2.0.0', license: 'ISC', dev: true, optional: false, devOptional: false }],
+        },
+        {
+          lockfile: 'b/package-lock.json',
+          packages: [{ name: 'z', version: '1.0.0', license: 'MIT', dev: false, optional: false, devOptional: false }],
+        },
+      ],
+    });
+  });
+
+  it('orders lockfiles and packages stably, so a regenerated inventory diffs cleanly', () => {
+    const text = lock({
+      'node_modules/b': { version: '1.0.0', license: 'MIT' },
+      'node_modules/a': { version: '2.0.0', license: 'MIT' },
+      'node_modules/a/node_modules/a': { version: '1.0.0', license: 'MIT' },
+      'node_modules/@scope/a': { version: '1.0.0', license: 'MIT' },
+    });
+    const once = inventory([{ label: 'l', text }]);
+    const twice = inventory([{ label: 'l', text }]);
+    assert.deepEqual(once, twice);
+    assert.deepEqual(
+      once.lockfiles[0].packages.map((p) => `${p.name}@${p.version}`),
+      ['@scope/a@1.0.0', 'a@1.0.0', 'a@2.0.0', 'b@1.0.0'],
+    );
+  });
+
+  it('excludes first-party local packages, which are not third-party notices', () => {
+    const result = inventory([
+      {
+        label: 'l',
+        text: lock({
+          '': { name: 'app' },
+          'packages/meditation-audio': { version: '1.0.0', license: 'MIT' },
+          '../becomingone/packages/meditation-popup': { version: '1.0.0', license: 'MIT' },
+          'node_modules/@feelingmindful/meditation-audio': { link: true, resolved: 'packages/meditation-audio' },
+          'node_modules/real-dep': { version: '1.0.0', license: 'MIT' },
+        }),
+      },
+    ]);
+    assert.deepEqual(
+      result.lockfiles[0].packages.map((p) => p.name),
+      ['real-dep'],
+    );
+  });
+
+  it('records a missing license as NONE rather than dropping the package', () => {
+    const result = inventory([{ label: 'l', text: lock({ 'node_modules/mystery': { version: '1.0.0' } }) }]);
+    assert.deepEqual(result.lockfiles[0].packages, [
+      { name: 'mystery', version: '1.0.0', license: NO_LICENSE, dev: false, optional: false, devOptional: false },
+    ]);
+  });
+
+  it('totally orders duplicate name@version entries that differ only in their flags', () => {
+    // semver@6.3.1 occurs eleven times in apps/becomingone/package-lock.json, some `dev` and
+    // some not, because npm hoists a copy under each dependent. A comparator keyed on
+    // name+version alone returns 0 for these and leaves their order to `Object.entries`.
+    const build = (order) => lock(Object.fromEntries(order.map(([k, v]) => [k, v])));
+    const a = build([
+      ['node_modules/x/node_modules/semver', { version: '6.3.1', license: 'ISC', dev: true }],
+      ['node_modules/y/node_modules/semver', { version: '6.3.1', license: 'ISC' }],
+    ]);
+    const b = build([
+      ['node_modules/y/node_modules/semver', { version: '6.3.1', license: 'ISC' }],
+      ['node_modules/x/node_modules/semver', { version: '6.3.1', license: 'ISC', dev: true }],
+    ]);
+    assert.deepEqual(inventory([{ label: 'l', text: a }]), inventory([{ label: 'l', text: b }]));
+    assert.deepEqual(
+      inventory([{ label: 'l', text: a }]).lockfiles[0].packages.map((p) => p.dev),
+      [false, true],
+    );
+  });
+
+  it('emits npm reachability flags verbatim instead of collapsing them into dev', () => {
+    // devOptional means BOTH a dev dependency and an optional dependency of a non-dev
+    // dependency, so it is neither cleanly dev nor cleanly runtime. 173 of GoodParts' 1057
+    // packages carry it; the generator decides what to do with them, not this function.
+    const result = inventory([
+      {
+        label: 'l',
+        text: lock({
+          'node_modules/dev-only': { version: '1.0.0', license: 'MIT', dev: true },
+          'node_modules/opt-only': { version: '1.0.0', license: 'MIT', optional: true },
+          'node_modules/dev-opt': { version: '1.0.0', license: 'MIT', devOptional: true },
+          'node_modules/runtime': { version: '1.0.0', license: 'MIT' },
+        }),
+      },
+    ]);
+    assert.deepEqual(
+      result.lockfiles[0].packages.map((p) => [p.name, p.dev, p.optional, p.devOptional]),
+      [
+        ['dev-only', true, false, false],
+        ['dev-opt', false, false, true],
+        ['opt-only', false, true, false],
+        ['runtime', false, false, false],
+      ],
+    );
+  });
+
+  it('names the lockfile when one cannot be parsed', () => {
+    assert.throws(
+      () => inventory([{ label: 'broken/package-lock.json', text: JSON.stringify({ lockfileVersion: 1 }) }]),
+      /broken\/package-lock\.json: unsupported lockfileVersion 1/,
+    );
+  });
+});
+
+describe('renderInventory', () => {
+  it('writes only the JSON document to stdout and exits 0', () => {
+    const result = renderInventory(inventory([{ label: 'l', text: lock({ 'node_modules/a': { version: '1.0.0', license: 'MIT' } }) }]));
+    assert.equal(result.exitCode, 0);
+    assert.equal(result.stderr, '');
+    const parsed = JSON.parse(result.stdout);
+    assert.deepEqual(parsed.lockfiles[0].packages, [
+      { name: 'a', version: '1.0.0', license: 'MIT', dev: false, optional: false, devOptional: false },
+    ]);
+  });
+
+  it('reports the inventory regardless of whether a license is allowed', () => {
+    const text = lock({ 'node_modules/gpl-lib': { version: '1.0.0', license: 'GPL-3.0-only' } });
+    const parsed = JSON.parse(renderInventory(inventory([{ label: 'l', text }])).stdout);
+    assert.deepEqual(parsed.lockfiles[0].packages, [
+      { name: 'gpl-lib', version: '1.0.0', license: 'GPL-3.0-only', dev: false, optional: false, devOptional: false },
+    ]);
   });
 });
 
