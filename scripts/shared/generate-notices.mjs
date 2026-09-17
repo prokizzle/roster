@@ -64,12 +64,43 @@ function rank(filename) {
  * not ship is harmless; omitting one that did is the license violation this exists to prevent.
  */
 export function shipsToUsers(pkg) {
-  return pkg.dev !== true;
+  return pkg.dev !== true && !isHostBinary(pkg);
 }
 
-/** The license text a package ships at its own root, or null. Never guesses from the `license` id. */
-export function findLicenseText(modulesDir, name) {
-  const dir = path.join(modulesDir, ...name.split('/'));
+/**
+ * A package npm restricts to particular host platforms or architectures.
+ *
+ * These are build-machine native binaries — `fsevents`, `lightningcss-darwin-arm64`,
+ * `@sentry/cli-linux-x64` and the like. Only ONE variant of each is ever installed, chosen by
+ * the machine running `npm ci`, so including them made this file depend on WHO GENERATED IT:
+ * generated on darwin it carried license text for `lightningcss-darwin-arm64`, and the same
+ * command on CI's linux runner produced a different file and failed the staleness gate. That is
+ * the flapping a staleness check cannot tolerate.
+ *
+ * They are also not app content. The app bundle is JS plus compiled iOS and Android code; a
+ * `.node` binary for the build host never reaches a device. Note the constraint list DOES
+ * include `android` (`lightningcss-android-arm64`, `@sentry/cli-linux-arm64`), so "npm os never
+ * names an app target" would be the wrong reason to exclude them — the right reason is that
+ * they are host tooling for CSS transforms and sourcemap upload, which run at build time.
+ *
+ * Excluded rather than dropped: every one is listed under `platformSpecific` in the output, so
+ * if one ever does become app content it is visible in the file rather than silently absent.
+ */
+export function isHostBinary(pkg) {
+  return (Array.isArray(pkg.os) && pkg.os.length > 0) || (Array.isArray(pkg.cpu) && pkg.cpu.length > 0);
+}
+
+/**
+ * The license text a package ships at its own root, or null. Never guesses from the `license` id.
+ *
+ * Takes the package's LOCKFILE PATH, not its name. A nested install (`node_modules/expo/
+ * node_modules/@expo/cli`) shares its name with a possibly-different top-level version, and
+ * resolving by name attached the wrong copy's license text to it — or found nothing, which is
+ * how `@expo/cli` came back textless despite shipping a license. 157 entries in this app's
+ * lockfile are nested.
+ */
+export function findLicenseText(packageRoot, lockfilePath) {
+  const dir = path.resolve(packageRoot, lockfilePath);
   if (!existsSync(dir)) return null;
   let entries;
   try {
@@ -105,13 +136,16 @@ const textId = (text) => createHash('sha256').update(text).digest('hex').slice(0
  * Builds the notices document. Texts are deduplicated — the same MIT body appears hundreds of
  * times across a tree, and shipping one copy per package would multiply ~500 KB by a thousand.
  */
-export function buildNotices(packages, modulesDir) {
+export function buildNotices(packages, packageRoot) {
   const shipped = packages.filter(shipsToUsers);
+  const platformSpecific = packages
+    .filter((pkg) => pkg.dev !== true && isHostBinary(pkg))
+    .map((pkg) => ({ name: pkg.name, version: pkg.version, license: pkg.license, os: pkg.os, cpu: pkg.cpu }));
   const texts = {};
   const entries = [];
   const withoutText = [];
   for (const pkg of shipped) {
-    const text = findLicenseText(modulesDir, pkg.name);
+    const text = findLicenseText(packageRoot, pkg.path);
     let id = null;
     if (text === null) {
       withoutText.push({ name: pkg.name, version: pkg.version, license: pkg.license });
@@ -125,13 +159,16 @@ export function buildNotices(packages, modulesDir) {
   const byNameVersion = (a, b) => compare(a.name, b.name) || compare(a.version, b.version);
   entries.sort(byNameVersion);
   withoutText.sort(byNameVersion);
+  platformSpecific.sort(byNameVersion);
   return {
     coverage: {
       packages: entries.length,
       withText: entries.length - withoutText.length,
       withoutText: withoutText.length,
       uniqueTexts: Object.keys(texts).length,
+      platformSpecific: platformSpecific.length,
     },
+    platformSpecific,
     packages: entries,
     // Sorted so the JSON is byte-stable; a regenerated file must diff cleanly (GOO-640).
     texts: Object.fromEntries(Object.keys(texts).sort(compare).map((k) => [k, texts[k]])),
@@ -163,7 +200,8 @@ function main(argv) {
   const label = path.relative(root, path.resolve(root, lockfile));
   const text = readFileSync(path.resolve(root, lockfile), 'utf8');
   const [surface] = inventory([{ label, text }]).lockfiles;
-  const notices = buildNotices(surface.packages, modulesDir);
+  // Lockfile paths are relative to the app root, which is node_modules' parent.
+  const notices = buildNotices(surface.packages, path.dirname(modulesDir));
   const document = `${JSON.stringify({ lockfile: label, ...notices }, null, 2)}\n`;
   const outPath = path.resolve(root, out);
 

@@ -1,21 +1,27 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   LICENSE_FILE_PATTERN,
   buildNotices,
   findLicenseText,
+  isHostBinary,
   shipsToUsers,
 } from './generate-notices.mjs';
 
-/** A throwaway node_modules tree. Each entry is [packageName, {filename: contents}]. */
+/**
+ * A throwaway app root containing a node_modules tree. Each entry is
+ * [lockfilePath, {filename: contents}] where lockfilePath is the lockfile KEY, e.g.
+ * `node_modules/a` or `node_modules/expo/node_modules/@expo/cli`.
+ */
 function modulesFixture(entries) {
   const root = mkdtempSync(path.join(tmpdir(), 'notices-'));
-  for (const [name, files] of entries) {
-    const dir = path.join(root, name);
+  for (const [lockfilePath, files] of entries) {
+    const dir = path.join(root, lockfilePath);
     mkdirSync(dir, { recursive: true });
     for (const [file, contents] of Object.entries(files)) {
       writeFileSync(path.join(dir, file), contents, 'utf8');
@@ -26,11 +32,14 @@ function modulesFixture(entries) {
 
 const pkg = (name, over = {}) => ({
   name,
+  path: `node_modules/${name}`,
   version: '1.0.0',
   license: 'MIT',
   dev: false,
   optional: false,
   devOptional: false,
+  os: null,
+  cpu: null,
   ...over,
 });
 
@@ -57,38 +66,71 @@ describe('shipsToUsers', () => {
   });
 });
 
+describe('isHostBinary', () => {
+  it('flags packages npm restricts to a host platform or architecture', () => {
+    assert.equal(isHostBinary(pkg('fsevents', { os: ['darwin'], optional: true })), true);
+    assert.equal(isHostBinary(pkg('lightningcss-darwin-arm64', { os: ['darwin'], cpu: ['arm64'] })), true);
+    assert.equal(isHostBinary(pkg('react')), false);
+  });
+
+  it('excludes them from the shipped set, because only one variant installs per machine', () => {
+    // This is the bug CI caught: generated on darwin the file carried license text for
+    // lightningcss-darwin-arm64; the same command on the linux runner did not, so the staleness
+    // gate failed against a file that was correct for whoever ran it last.
+    assert.equal(shipsToUsers(pkg('fsevents', { os: ['darwin'], optional: true })), false);
+    assert.equal(shipsToUsers(pkg('react')), true);
+  });
+
+  it('still excludes them when the constraint names android, which npm os CAN do', () => {
+    // lightningcss-android-arm64 and @sentry/cli-linux-arm64 both list android. So "npm os never
+    // names an app target" is the wrong reason to exclude these; they are build-host tooling.
+    assert.equal(shipsToUsers(pkg('lightningcss-android-arm64', { os: ['android'], cpu: ['arm64'] })), false);
+  });
+});
+
 describe('findLicenseText', () => {
   it('reads the license file from the package root', () => {
-    const root = modulesFixture([['a', { LICENSE: 'MIT text for a\n' }]]);
-    assert.equal(findLicenseText(root, 'a'), 'MIT text for a');
+    const root = modulesFixture([['node_modules/a', { LICENSE: 'MIT text for a\n' }]]);
+    assert.equal(findLicenseText(root, 'node_modules/a'), 'MIT text for a');
   });
 
   it('prefers a plain LICENSE over other matches, deterministically', () => {
-    const root = modulesFixture([['a', { 'LICENSE.md': 'markdown', LICENSE: 'plain', NOTICE: 'notice' }]]);
-    assert.equal(findLicenseText(root, 'a'), 'plain');
+    const root = modulesFixture([['node_modules/a', { 'LICENSE.md': 'markdown', LICENSE: 'plain', NOTICE: 'notice' }]]);
+    assert.equal(findLicenseText(root, 'node_modules/a'), 'plain');
   });
 
   it('handles scoped package directories', () => {
-    const root = modulesFixture([['@scope/b', { LICENSE: 'scoped text' }]]);
-    assert.equal(findLicenseText(root, '@scope/b'), 'scoped text');
+    const root = modulesFixture([['node_modules/@scope/b', { LICENSE: 'scoped text' }]]);
+    assert.equal(findLicenseText(root, 'node_modules/@scope/b'), 'scoped text');
+  });
+
+  it('resolves a NESTED install to its own copy, not the top-level one of the same name', () => {
+    // 157 entries in apps/goodparts/package-lock.json are nested. Resolving by name found the
+    // top-level copy — a different VERSION — and attached its license text to the nested entry.
+    const root = modulesFixture([
+      ['node_modules/@expo/cli', { LICENSE: 'top-level v1 text' }],
+      ['node_modules/expo/node_modules/@expo/cli', { LICENSE: 'nested v57 text' }],
+    ]);
+    assert.equal(findLicenseText(root, 'node_modules/expo/node_modules/@expo/cli'), 'nested v57 text');
+    assert.equal(findLicenseText(root, 'node_modules/@expo/cli'), 'top-level v1 text');
   });
 
   it('returns null when the package ships no license file, rather than inventing one', () => {
-    const root = modulesFixture([['a', { 'package.json': '{}' }]]);
-    assert.equal(findLicenseText(root, 'a'), null);
+    const root = modulesFixture([['node_modules/a', { 'package.json': '{}' }]]);
+    assert.equal(findLicenseText(root, 'node_modules/a'), null);
   });
 
   it('returns null for a package that is not installed', () => {
-    assert.equal(findLicenseText(modulesFixture([]), 'missing'), null);
+    assert.equal(findLicenseText(modulesFixture([]), 'node_modules/missing'), null);
   });
 });
 
 describe('buildNotices', () => {
   it('deduplicates identical license texts and points packages at the shared id', () => {
     const root = modulesFixture([
-      ['a', { LICENSE: 'same text' }],
-      ['b', { LICENSE: 'same text' }],
-      ['c', { LICENSE: 'different' }],
+      ['node_modules/a', { LICENSE: 'same text' }],
+      ['node_modules/b', { LICENSE: 'same text' }],
+      ['node_modules/c', { LICENSE: 'different' }],
     ]);
     const notices = buildNotices([pkg('a'), pkg('b'), pkg('c')], root);
     assert.equal(Object.keys(notices.texts).length, 2);
@@ -100,8 +142,8 @@ describe('buildNotices', () => {
 
   it('omits dev-only packages entirely', () => {
     const root = modulesFixture([
-      ['ships', { LICENSE: 'x' }],
-      ['tooling', { LICENSE: 'y' }],
+      ['node_modules/ships', { LICENSE: 'x' }],
+      ['node_modules/tooling', { LICENSE: 'y' }],
     ]);
     const notices = buildNotices([pkg('ships'), pkg('tooling', { dev: true })], root);
     assert.deepEqual(
@@ -111,16 +153,44 @@ describe('buildNotices', () => {
   });
 
   it('lists packages with no license text explicitly instead of dropping them', () => {
-    const root = modulesFixture([['silent', { 'package.json': '{}' }]]);
+    const root = modulesFixture([['node_modules/silent', { 'package.json': '{}' }]]);
     const notices = buildNotices([pkg('silent', { license: 'Apache-2.0' })], root);
     assert.equal(notices.packages[0].text, null);
     assert.deepEqual(notices.withoutText, [{ name: 'silent', version: '1.0.0', license: 'Apache-2.0' }]);
   });
 
+  it('lists excluded host binaries rather than dropping them silently', () => {
+    const root = modulesFixture([['node_modules/fsevents', { LICENSE: 'darwin only' }]]);
+    const notices = buildNotices([pkg('fsevents', { os: ['darwin'], optional: true })], root);
+    assert.deepEqual(notices.packages, []);
+    assert.deepEqual(notices.platformSpecific, [
+      { name: 'fsevents', version: '1.0.0', license: 'MIT', os: ['darwin'], cpu: null },
+    ]);
+  });
+
+  it('produces the same document whichever host generated it', () => {
+    // The host-dependence bug, end to end: a darwin machine has the darwin binary on disk and a
+    // linux one does not, but the lockfile lists both, so the output must not differ.
+    const darwin = modulesFixture([
+      ['node_modules/react', { LICENSE: 'react text' }],
+      ['node_modules/lightningcss-darwin-arm64', { LICENSE: 'darwin binary text' }],
+    ]);
+    const linux = modulesFixture([
+      ['node_modules/react', { LICENSE: 'react text' }],
+      ['node_modules/lightningcss-linux-x64-gnu', { LICENSE: 'linux binary text' }],
+    ]);
+    const packages = [
+      pkg('react'),
+      pkg('lightningcss-darwin-arm64', { os: ['darwin'], cpu: ['arm64'], optional: true }),
+      pkg('lightningcss-linux-x64-gnu', { os: ['linux'], cpu: ['x64'], optional: true }),
+    ];
+    assert.deepEqual(buildNotices(packages, darwin), buildNotices(packages, linux));
+  });
+
   it('is stable across runs and independent of input order', () => {
     const root = modulesFixture([
-      ['a', { LICENSE: 'ta' }],
-      ['b', { LICENSE: 'tb' }],
+      ['node_modules/a', { LICENSE: 'ta' }],
+      ['node_modules/b', { LICENSE: 'tb' }],
     ]);
     const forward = buildNotices([pkg('a'), pkg('b')], root);
     const reverse = buildNotices([pkg('b'), pkg('a')], root);
@@ -130,10 +200,95 @@ describe('buildNotices', () => {
 
   it('reports the coverage split, so the number is never quoted without its matcher', () => {
     const root = modulesFixture([
-      ['has', { LICENSE: 'x' }],
-      ['hasnt', { 'package.json': '{}' }],
+      ['node_modules/has', { LICENSE: 'x' }],
+      ['node_modules/hasnt', { 'package.json': '{}' }],
     ]);
     const notices = buildNotices([pkg('has'), pkg('hasnt')], root);
-    assert.deepEqual(notices.coverage, { packages: 2, withText: 1, withoutText: 1, uniqueTexts: 1 });
+    assert.deepEqual(notices.coverage, {
+      packages: 2,
+      withText: 1,
+      withoutText: 1,
+      uniqueTexts: 1,
+      platformSpecific: 0,
+    });
+  });
+});
+
+describe('the CI gate', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const ci = readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
+
+  /**
+   * The body of one top-level job, from `  <name>:` to the next key at the same indent.
+   *
+   * Scoping matters: `ci` and `deps` both declare `runs-on: [self-hosted, linux]`, so an
+   * assertion that merely greps the whole file passes when the `ci` job alone is moved to a
+   * hosted runner, because `deps` still satisfies it. Every assertion below is anchored to the
+   * job that actually contains the gate.
+   */
+  function job(name) {
+    const start = ci.search(new RegExp(`^  ${name}:$`, 'm'));
+    assert.ok(start >= 0, `ci.yml has no job named ${name}`);
+    const rest = ci.slice(start + 1);
+    const next = rest.search(/^ {2}[a-z][a-z0-9_-]*:$/m);
+    return next < 0 ? rest : rest.slice(0, next);
+  }
+
+  const ciJob = job('ci');
+
+  // Every path the gate READS. The repo's own rule is that a filter must cover every file its
+  // workflow reads, not just its directory — and this gate reads three things in three places.
+  const GATE_INPUTS = [
+    'apps/goodparts/package-lock.json',
+    'apps/goodparts/node_modules',
+    'apps/goodparts/src/data/third-party-notices.json',
+    'scripts/generate-notices.mjs',
+    'scripts/check-licenses.mjs',
+  ];
+
+  it('lives in the ci job, not somewhere else in the workflow', () => {
+    assert.ok(ciJob.includes('name: Check third-party notices are current'), 'the gate is not inside jobs.ci');
+  });
+
+  it('runs the staleness check after the install, because license text lives in node_modules', () => {
+    const install = ciJob.indexOf('name: Install dependencies');
+    const gate = ciJob.indexOf('name: Check third-party notices are current');
+    assert.ok(gate > 0 && install > 0, 'ci job is missing the install step or the gate');
+    assert.ok(
+      gate > install,
+      'the notices gate must run AFTER `npm ci` — no lockfile records license text, so it cannot run before',
+    );
+  });
+
+  it('does not ride the license step, which deliberately runs before the install', () => {
+    const licenseStep = ciJob.slice(
+      ciJob.indexOf('name: Check dependency licenses'),
+      ciJob.indexOf('name: Install dependencies'),
+    );
+    assert.equal(
+      licenseStep.includes('--check'),
+      false,
+      'the pre-install license step cannot host the notices gate; node_modules does not exist yet there',
+    );
+  });
+
+  it('is not skipped by the detect step for any path it reads', () => {
+    // The detect step is an IGNORE list, so it fails toward running. This pins that none of the
+    // gate's inputs is ever added to it: if one were, the gate would silently stop running on
+    // exactly the changes it exists to catch, and CI would still be green.
+    const match = ciJob.match(/^\s*ignore='(.+)'$/m);
+    assert.ok(match, 'could not find the detect step ignore pattern in the ci job');
+    const ignore = new RegExp(match[1]);
+    for (const input of GATE_INPUTS) {
+      assert.equal(ignore.test(input), false, `${input} is ignored by the detect step, so the gate would not run`);
+    }
+  });
+
+  it('keeps the ci job itself on the self-hosted linux pool', () => {
+    // Anchored to jobs.ci. A required check on a hosted runner blocks every merge once the org's
+    // Actions budget runs out, and `deps` declaring the same pool must not stand in for this.
+    const runsOn = ciJob.match(/^\s*runs-on:\s*(.+)$/m);
+    assert.ok(runsOn, 'jobs.ci declares no runs-on');
+    assert.equal(runsOn[1].trim(), '[self-hosted, linux]', 'jobs.ci must stay on the self-hosted linux pool');
   });
 });

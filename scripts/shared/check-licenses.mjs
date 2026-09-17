@@ -203,11 +203,22 @@ function lockfileEntries(text) {
     .filter(([key, entry]) => key.includes('node_modules/') && !entry.link)
     .map(([key, entry]) => ({
       name: key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length),
+      // The lockfile key, kept verbatim. `name` is ambiguous for a nested install: 157 entries
+      // in apps/goodparts/package-lock.json sit at paths like
+      // `node_modules/expo/node_modules/@expo/cli`, and resolving those by name alone finds the
+      // TOP-LEVEL copy — a different version, whose license text would then be attached to the
+      // nested entry, or no directory at all. Only the path locates the right one on disk.
+      path: key,
       version: entry.version ?? '(unknown)',
       license: licenseOf(entry),
       dev: entry.dev === true,
       optional: entry.optional === true,
       devOptional: entry.devOptional === true,
+      // npm's platform constraints. Present only when the package is restricted, and a package
+      // so restricted is a HOST build artifact — only one variant is ever installed on a given
+      // machine, so including them would make this file depend on who generated it.
+      os: entry.os ?? null,
+      cpu: entry.cpu ?? null,
     }));
 }
 
@@ -294,7 +305,7 @@ export function inventory(lockfiles) {
   // because npm hoists a separate copy under each dependent. A comparator returning 0 for those
   // would leave their relative order to `Object.entries`, so a lockfile rewrite could churn the
   // inventory even though two runs over the same file still compared equal.
-  const order = (p) => [p.name, p.version, p.license, String(p.dev), String(p.optional), String(p.devOptional)];
+  const order = (p) => [p.name, p.version, p.path, p.license, String(p.dev), String(p.optional), String(p.devOptional)];
   const byRecord = (a, b) => {
     const left = order(a);
     const right = order(b);

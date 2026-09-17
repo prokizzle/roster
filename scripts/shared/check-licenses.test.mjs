@@ -77,6 +77,7 @@ describe('lockfilePackages', () => {
       { name: 'a', version: '1.0.0', license: 'MIT', dev: false },
       { name: '@scope/b', version: '2.0.0', license: 'ISC', dev: true },
     ]);
+    // The gate projection drops `path`; the inventory keeps it. Pinned in generate-notices tests.
   });
 
   it('keeps the gate projection to four fields, so a violation shape cannot drift', () => {
@@ -212,11 +213,15 @@ describe('inventory', () => {
       lockfiles: [
         {
           lockfile: 'a/package-lock.json',
-          packages: [{ name: 'y', version: '2.0.0', license: 'ISC', dev: true, optional: false, devOptional: false }],
+          packages: [
+            { name: 'y', path: 'node_modules/y', version: '2.0.0', license: 'ISC', dev: true, optional: false, devOptional: false, os: null, cpu: null },
+          ],
         },
         {
           lockfile: 'b/package-lock.json',
-          packages: [{ name: 'z', version: '1.0.0', license: 'MIT', dev: false, optional: false, devOptional: false }],
+          packages: [
+            { name: 'z', path: 'node_modules/z', version: '1.0.0', license: 'MIT', dev: false, optional: false, devOptional: false, os: null, cpu: null },
+          ],
         },
       ],
     });
@@ -260,7 +265,7 @@ describe('inventory', () => {
   it('records a missing license as NONE rather than dropping the package', () => {
     const result = inventory([{ label: 'l', text: lock({ 'node_modules/mystery': { version: '1.0.0' } }) }]);
     assert.deepEqual(result.lockfiles[0].packages, [
-      { name: 'mystery', version: '1.0.0', license: NO_LICENSE, dev: false, optional: false, devOptional: false },
+      { name: 'mystery', path: 'node_modules/mystery', version: '1.0.0', license: NO_LICENSE, dev: false, optional: false, devOptional: false, os: null, cpu: null },
     ]);
   });
 
@@ -279,8 +284,8 @@ describe('inventory', () => {
     ]);
     assert.deepEqual(inventory([{ label: 'l', text: a }]), inventory([{ label: 'l', text: b }]));
     assert.deepEqual(
-      inventory([{ label: 'l', text: a }]).lockfiles[0].packages.map((p) => p.dev),
-      [false, true],
+      inventory([{ label: 'l', text: a }]).lockfiles[0].packages.map((p) => p.path),
+      ['node_modules/x/node_modules/semver', 'node_modules/y/node_modules/semver'],
     );
   });
 
@@ -325,7 +330,7 @@ describe('renderInventory', () => {
     assert.equal(result.stderr, '');
     const parsed = JSON.parse(result.stdout);
     assert.deepEqual(parsed.lockfiles[0].packages, [
-      { name: 'a', version: '1.0.0', license: 'MIT', dev: false, optional: false, devOptional: false },
+      { name: 'a', path: 'node_modules/a', version: '1.0.0', license: 'MIT', dev: false, optional: false, devOptional: false, os: null, cpu: null },
     ]);
   });
 
@@ -333,7 +338,7 @@ describe('renderInventory', () => {
     const text = lock({ 'node_modules/gpl-lib': { version: '1.0.0', license: 'GPL-3.0-only' } });
     const parsed = JSON.parse(renderInventory(inventory([{ label: 'l', text }])).stdout);
     assert.deepEqual(parsed.lockfiles[0].packages, [
-      { name: 'gpl-lib', version: '1.0.0', license: 'GPL-3.0-only', dev: false, optional: false, devOptional: false },
+      { name: 'gpl-lib', path: 'node_modules/gpl-lib', version: '1.0.0', license: 'GPL-3.0-only', dev: false, optional: false, devOptional: false, os: null, cpu: null },
     ]);
   });
 });
