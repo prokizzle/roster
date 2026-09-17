@@ -166,6 +166,13 @@ const noticeKey = (pkg) => `${pkg.name}@${pkg.version}`;
  * loud: a stale key means the recorded sweep describes something no longer shipped, and the
  * upstream needs re-checking at the new version.
  */
+export function staleLicenceKeys(packages, overrides) {
+  const shipped = new Set(packages.filter(shipsToUsers).map(noticeKey));
+  return Object.keys(overrides)
+    .filter((key) => !shipped.has(key))
+    .sort();
+}
+
 export function staleNoticeKeys(packages, overrides) {
   const shipped = new Set(packages.filter(shipsToUsers).map(noticeKey));
   return Object.keys(overrides)
@@ -177,7 +184,7 @@ export function staleNoticeKeys(packages, overrides) {
  * Builds the notices document. Texts are deduplicated — the same MIT body appears hundreds of
  * times across a tree, and shipping one copy per package would multiply ~500 KB by a thousand.
  */
-export function buildNotices(packages, packageRoot, noticeOverrides = {}) {
+export function buildNotices(packages, packageRoot, noticeOverrides = {}, licenceOverrides = {}) {
   const shipped = packages.filter(shipsToUsers);
   const platformSpecific = packages
     .filter((pkg) => pkg.dev !== true && isHostBinary(pkg))
@@ -186,7 +193,20 @@ export function buildNotices(packages, packageRoot, noticeOverrides = {}) {
   const entries = [];
   const withoutText = [];
   for (const pkg of shipped) {
-    const text = findLicenseText(packageRoot, pkg.path);
+    // The tarball first. It is what was actually distributed to us, so it is the better source
+    // whenever it has one; an upstream capture only fills a package that ships nothing.
+    let text = findLicenseText(packageRoot, pkg.path);
+    let textFrom = null;
+    if (text === null) {
+      // Swept from upstream (GOO-644). 50 of the 59 packages with a live attribution duty ship
+      // no licence file at all, and MIT requires the COPYRIGHT NOTICE reproduced — which is the
+      // part a canonical SPDX body does not carry, so it has to come from the real repository.
+      const captured = licenceOverrides[noticeKey(pkg)];
+      if (captured) {
+        text = captured.text;
+        textFrom = captured.upstream;
+      }
+    }
     let id = null;
     // The ELECTED license, not the raw expression. A notices screen printing
     // "node-forge — (BSD-3-Clause OR GPL-2.0)" tells the reader nothing about which grant this
@@ -202,7 +222,7 @@ export function buildNotices(packages, packageRoot, noticeOverrides = {}) {
     // upstreams do is recorded in scripts/apache-notice-sweep.json — 1 of 23 for this tree — and
     // cannot be answered from the installed tarball, which usually omits it.
     const notice = noticeOverrides[noticeKey(pkg)]?.text ?? null;
-    entries.push({ name: pkg.name, version: pkg.version, license, notice, text: id });
+    entries.push({ name: pkg.name, version: pkg.version, license, notice, text: id, textFrom });
   }
   const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   const byNameVersion = (a, b) => compare(a.name, b.name) || compare(a.version, b.version);
@@ -256,6 +276,19 @@ function main(argv) {
   const sweep = JSON.parse(readFileSync(path.join(root, 'scripts/apache-notice-sweep.json'), 'utf8'));
   const overrides = sweep.notices ?? {};
 
+  // Licence text swept from upstream for packages that ship none (GOO-644).
+  const licences = JSON.parse(readFileSync(path.join(root, 'scripts/licence-text-sweep.json'), 'utf8')).texts ?? {};
+
+  const staleLicences = staleLicenceKeys(surface.packages, licences);
+  if (staleLicences.length > 0) {
+    process.stderr.write(
+      `The licence-text sweep records ${staleLicences.join(', ')}, no longer in the shipped set.\n` +
+        'Attribution applies to the version actually distributed, so re-check those upstreams at the\n' +
+        'installed version and update scripts/licence-text-sweep.json.\n',
+    );
+    process.exit(1);
+  }
+
   const stale = staleNoticeKeys(surface.packages, overrides);
   if (stale.length > 0) {
     process.stderr.write(
@@ -267,7 +300,7 @@ function main(argv) {
   }
 
   // Lockfile paths are relative to the app root, which is node_modules' parent.
-  const notices = buildNotices(surface.packages, path.dirname(modulesDir), overrides);
+  const notices = buildNotices(surface.packages, path.dirname(modulesDir), overrides, licences);
   const document = `${JSON.stringify({ lockfile: label, ...notices }, null, 2)}\n`;
   const outPath = path.resolve(root, out);
 
@@ -286,7 +319,8 @@ function main(argv) {
   const { packages, withText, withoutText, uniqueTexts, notices: noticeCount } = notices.coverage;
   process.stdout.write(
     `${out}: ${packages} shipped packages, ${withText} with license text, ${withoutText} without, ` +
-      `${uniqueTexts} unique texts, ${noticeCount} Apache NOTICE(s).\n`,
+      `${uniqueTexts} unique texts, ${noticeCount} Apache NOTICE(s), ` +
+      `${notices.packages.filter((p) => p.textFrom).length} swept from upstream.\n`,
   );
 }
 

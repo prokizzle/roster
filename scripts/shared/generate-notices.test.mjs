@@ -11,6 +11,7 @@ import {
   findLicenseText,
   isHostBinary,
   shipsToUsers,
+  staleLicenceKeys,
   staleNoticeKeys,
 } from './generate-notices.mjs';
 
@@ -332,6 +333,55 @@ describe('Apache-2.0 NOTICE overrides', () => {
   it('treats a dev-only package as not installed for staleness purposes', () => {
     const devOnly = [pkg('xcode', { version: '3.0.1', license: 'Apache-2.0', dev: true })];
     assert.deepEqual(staleNoticeKeys(devOnly, OVERRIDES), ['xcode@3.0.1']);
+  });
+});
+
+describe('upstream licence text overrides', () => {
+  // These packages ship NO licence file, so the text came from upstream (GOO-644). MIT requires
+  // the COPYRIGHT NOTICE reproduced, not just the permission body, so the copyright line is the
+  // part that matters — a bare template would satisfy nothing.
+  const LICENCES = {
+    'metro@0.84.4': {
+      upstream: 'https://github.com/facebook/metro',
+      url: 'https://example/LICENSE',
+      copyrightLine: 'Copyright (c) Meta Platforms, Inc. and affiliates.',
+      text: 'MIT License\n\nCopyright (c) Meta Platforms, Inc. and affiliates.\n\nPermission is hereby granted...',
+    },
+  };
+
+  it('fills in text for a package that ships none, and takes it out of withoutText', () => {
+    const root = modulesFixture([['node_modules/metro', { 'package.json': '{}' }]]);
+    const notices = buildNotices([pkg('metro', { version: '0.84.4' })], root, {}, LICENCES);
+    assert.ok(notices.packages[0].text, 'the swept text should be attached');
+    assert.deepEqual(notices.withoutText, [], 'it no longer ships nothing');
+    assert.equal(notices.texts[notices.packages[0].text].includes('Meta Platforms'), true);
+  });
+
+  it('records where the text came from, since it is not in the tarball', () => {
+    const root = modulesFixture([['node_modules/metro', { 'package.json': '{}' }]]);
+    const notices = buildNotices([pkg('metro', { version: '0.84.4' })], root, {}, LICENCES);
+    assert.equal(notices.packages[0].textFrom, 'https://github.com/facebook/metro');
+  });
+
+  it('never overrides a licence the package actually ships', () => {
+    // The tarball is the better source when it has one: it is what was distributed to us.
+    const root = modulesFixture([['node_modules/metro', { LICENSE: 'the real shipped text' }]]);
+    const notices = buildNotices([pkg('metro', { version: '0.84.4' })], root, {}, LICENCES);
+    assert.equal(notices.texts[notices.packages[0].text], 'the real shipped text');
+    assert.equal(notices.packages[0].textFrom, null);
+  });
+
+  it('stops matching when the version moves', () => {
+    const root = modulesFixture([['node_modules/metro', { 'package.json': '{}' }]]);
+    const bumped = buildNotices([pkg('metro', { version: '0.85.0' })], root, {}, LICENCES);
+    assert.equal(bumped.packages[0].text, null);
+    assert.equal(bumped.withoutText.length, 1);
+  });
+
+  it('reports an override whose package@version is no longer installed', () => {
+    const installed = [pkg('metro', { version: '0.85.0' })];
+    assert.deepEqual(staleLicenceKeys(installed, LICENCES), ['metro@0.84.4']);
+    assert.deepEqual(staleLicenceKeys([pkg('metro', { version: '0.84.4' })], LICENCES), []);
   });
 });
 
