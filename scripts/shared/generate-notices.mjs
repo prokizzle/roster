@@ -40,18 +40,30 @@ import { electedLicense, inventory } from './check-licenses.mjs';
  * GoodParts' production packages; this is deliberately broader and also takes COPYING and
  * NOTICE, the two other conventional names carrying required text.
  */
-export const LICENSE_FILE_PATTERN = /^(LICEN[CS]E|COPYING|NOTICE)(\.[^.]*)?$/i;
+export const LICENSE_FILE_PATTERN =
+  /^(?!.*\.(js|mjs|cjs|jsx|ts|tsx|json|map|py|rb|sh|ya?ml|lock)$)(LICEN[CS]E|COPYING)([._-].*)?$/i;
 
-/** Preference order when a package ships several. Plain LICENSE wins, then LICENCE, and so on. */
-const PREFERENCE = ['licen', 'copying', 'notice'];
-
-function rank(filename) {
-  const lower = filename.toLowerCase();
-  const family = PREFERENCE.findIndex((p) => lower.startsWith(p));
-  // A bare name (LICENSE) sorts before an extension (LICENSE.md), then alphabetically, so a
-  // package shipping several files always yields the same one.
-  return [family < 0 ? PREFERENCE.length : family, lower.includes('.') ? 1 : 0, lower];
-}
+/**
+ * NOTICE is deliberately NOT in that pattern.
+ *
+ * Apache-2.0 section 4(d) attaches to the NOTICE the UPSTREAM Work publishes, and npm tarballs
+ * routinely omit one the repository does publish — so a tarball NOTICE is not the authority.
+ * scripts/apache-notice-sweep.json settles that question per upstream (GOO-642) and the text is
+ * merged in separately. Matching NOTICE here would also duplicate xcode's notice into its
+ * licence text, since xcode ships both. Verified against this tree: no package relies on a
+ * NOTICE for its licence text, so excluding it loses nothing.
+ *
+ * Widening for suffixes also widened it into SOURCE files: a package shipping
+ * `license-check.js` would otherwise have its build script read as licence text. The negative
+ * lookahead excludes code extensions, and the tree confirms that costs nothing — zero files
+ * matching the suffix pattern carry one.
+ *
+ * The SUFFIX half of the pattern (`[._-]`) is what the older `(\.[^.]*)?` missed: it allowed an
+ * extension but not a suffix, so `LICENSE-MIT` and `LICENSE-MIT.txt` did not match and 13
+ * packages in this tree — css.escape, emoji-regex, jsesc, ignore, the four
+ * unicode-*-ecmascript packages and others, every one MIT — were recorded as shipping no
+ * licence text at all while the text sat in the tarball.
+ */
 
 /**
  * Does this package reach a user's device?
@@ -108,26 +120,36 @@ export function findLicenseText(packageRoot, lockfilePath) {
   } catch {
     return null;
   }
-  const candidates = entries
+  // EVERY matching file, not the best one. Three packages in this tree ship more than one and in
+  // all three the contents genuinely differ: @bcoe/v8-coverage carries LICENSE.md (MIT, Charles
+  // Samborski) AND LICENSE.txt (ISC-style, "Contributors") — two grants from two holders — and
+  // @expo-google-fonts/material-symbols carries the MIT wrapper AND the Apache-2.0 font licence
+  // its `MIT AND Apache-2.0` declaration is conjunctive about. Picking one dropped the other's
+  // attribution silently.
+  const names = entries
     .filter((e) => e.isFile() && LICENSE_FILE_PATTERN.test(e.name))
-    .sort((a, b) => {
-      const [x, y] = [rank(a.name), rank(b.name)];
-      for (let i = 0; i < x.length; i += 1) {
-        if (x[i] < y[i]) return -1;
-        if (x[i] > y[i]) return 1;
-      }
-      return 0;
-    });
-  for (const candidate of candidates) {
+    .map((e) => e.name)
+    .sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0));
+
+  const seen = new Set();
+  const texts = [];
+  for (const name of names) {
+    let text;
     try {
-      const text = readFileSync(path.join(dir, candidate.name), 'utf8').trim();
-      if (text.length > 0) return text;
+      text = readFileSync(path.join(dir, name), 'utf8').trim();
     } catch {
-      // Unreadable is the same as absent for our purposes; the package still gets listed in
-      // withoutText so the gap is visible rather than silently closed.
+      // Unreadable is the same as absent here; if nothing readable remains the package still
+      // lands in withoutText, so the gap stays visible rather than being silently closed.
+      continue;
     }
+    // Deduped by CONTENT, so a package shipping the same body as LICENSE and LICENSE.md is not
+    // quoted twice, while genuinely different licences are all kept.
+    if (text.length === 0 || seen.has(text)) continue;
+    seen.add(text);
+    texts.push(text);
   }
-  return null;
+  if (texts.length === 0) return null;
+  return texts.join('\n\n----------\n\n');
 }
 
 const textId = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16);

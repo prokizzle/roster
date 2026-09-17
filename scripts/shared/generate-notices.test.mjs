@@ -46,12 +46,39 @@ const pkg = (name, over = {}) => ({
 
 describe('LICENSE_FILE_PATTERN', () => {
   it('is pinned, because every coverage number quoted about this repo is an artifact of the matcher', () => {
-    for (const name of ['LICENSE', 'LICENCE', 'license', 'LICENSE.md', 'LICENSE.txt', 'COPYING', 'NOTICE']) {
+    for (const name of ['LICENSE', 'LICENCE', 'license', 'LICENSE.md', 'LICENSE.txt', 'COPYING']) {
       assert.ok(LICENSE_FILE_PATTERN.test(name), `${name} should match`);
     }
-    for (const name of ['LICENSE-MIT-ONLY-README', 'package.json', 'index.js', 'licenses.js']) {
+    for (const name of ['package.json', 'index.js', 'licenses.js', 'license-check.js']) {
       assert.equal(LICENSE_FILE_PATTERN.test(name), false, `${name} should not match`);
     }
+  });
+
+  it('accepts a SUFFIXED name, which is how 13 packages in this tree ship their licence', () => {
+    // The old pattern allowed an extension but not a suffix, so LICENSE-MIT.txt did not match and
+    // css.escape, emoji-regex, jsesc, ignore, the four unicode-*-ecmascript packages and others
+    // were all recorded as shipping no licence text while the MIT text sat in the tarball.
+    for (const name of ['LICENSE-MIT', 'LICENSE-MIT.txt', 'LICENSE_FONT', 'LICENSE.APACHE2']) {
+      assert.ok(LICENSE_FILE_PATTERN.test(name), `${name} should match`);
+    }
+  });
+
+  it('does not swallow source files, which widening for suffixes otherwise would', () => {
+    // license-check.js matched once the pattern accepted a suffix, and its build script would
+    // then have been published as this package's licence. Verified against the tree: no real
+    // licence file carries a code extension, so the exclusion costs nothing.
+    for (const name of ['license-check.js', 'licenses.ts', 'LICENSE.json', 'copying.py', 'license.yml']) {
+      assert.equal(LICENSE_FILE_PATTERN.test(name), false, `${name} should not match`);
+    }
+  });
+
+  it('no longer claims NOTICE files, which are sourced from the upstream sweep instead', () => {
+    // Apache-2.0 4(d) attaches to the UPSTREAM NOTICE, and npm tarballs routinely omit one the
+    // repository publishes — so a tarball NOTICE is not the authority (GOO-642 settles that per
+    // upstream). Matching it here would also duplicate xcode's notice into its licence text.
+    // Verified against the tree: zero packages rely on a NOTICE for their licence text.
+    assert.equal(LICENSE_FILE_PATTERN.test('NOTICE'), false);
+    assert.equal(LICENSE_FILE_PATTERN.test('NOTICE.txt'), false);
   });
 });
 
@@ -95,9 +122,31 @@ describe('findLicenseText', () => {
     assert.equal(findLicenseText(root, 'node_modules/a'), 'MIT text for a');
   });
 
-  it('prefers a plain LICENSE over other matches, deterministically', () => {
-    const root = modulesFixture([['node_modules/a', { 'LICENSE.md': 'markdown', LICENSE: 'plain', NOTICE: 'notice' }]]);
-    assert.equal(findLicenseText(root, 'node_modules/a'), 'plain');
+  it('captures EVERY distinct licence a package ships, not just the first', () => {
+    // @bcoe/v8-coverage ships LICENSE.md (MIT, Charles Samborski) and LICENSE.txt (ISC-style,
+    // "Contributors") — two different grants from different holders. Picking one dropped the
+    // other's attribution entirely. @expo-google-fonts/material-symbols is the same shape:
+    // LICENSE is the MIT wrapper, LICENSE_FONT is the Apache-2.0 font.
+    const root = modulesFixture([['node_modules/a', { 'LICENSE.md': 'mit text', 'LICENSE.txt': 'isc text' }]]);
+    const text = findLicenseText(root, 'node_modules/a');
+    assert.ok(text.includes('mit text'), 'first licence missing');
+    assert.ok(text.includes('isc text'), 'second licence missing');
+  });
+
+  it('does not repeat the same licence shipped under two names', () => {
+    const root = modulesFixture([['node_modules/a', { LICENSE: 'same body', 'LICENSE.md': 'same body' }]]);
+    assert.equal(findLicenseText(root, 'node_modules/a'), 'same body');
+  });
+
+  it('orders several licences deterministically, whatever the directory returns', () => {
+    const one = modulesFixture([['node_modules/a', { 'LICENSE.md': 'bbb', 'LICENSE.txt': 'aaa' }]]);
+    const two = modulesFixture([['node_modules/a', { 'LICENSE.txt': 'aaa', 'LICENSE.md': 'bbb' }]]);
+    assert.equal(findLicenseText(one, 'node_modules/a'), findLicenseText(two, 'node_modules/a'));
+  });
+
+  it('ignores a NOTICE when collecting licence text', () => {
+    const root = modulesFixture([['node_modules/xcode', { LICENSE: 'apache body', NOTICE: 'cordova notice' }]]);
+    assert.equal(findLicenseText(root, 'node_modules/xcode'), 'apache body');
   });
 
   it('handles scoped package directories', () => {
