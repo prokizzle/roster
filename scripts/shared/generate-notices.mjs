@@ -40,6 +40,9 @@ import { electedLicense, inventory } from './check-licenses.mjs';
  * GoodParts' production packages; this is deliberately broader and also takes COPYING and
  * NOTICE, the two other conventional names carrying required text.
  */
+/** Between two licences shipped by one package, in the joined text a notices screen shows. */
+const TEXT_SEPARATOR = '\n\n----------\n\n';
+
 export const LICENSE_FILE_PATTERN =
   /^(?!.*\.(js|mjs|cjs|jsx|ts|tsx|json|map|py|rb|sh|ya?ml|lock)$)(LICEN[CS]E|COPYING)([._-].*)?$/i;
 
@@ -149,7 +152,78 @@ export function findLicenseText(packageRoot, lockfilePath) {
     texts.push(text);
   }
   if (texts.length === 0) return null;
-  return texts.join('\n\n----------\n\n');
+  return texts.join(TEXT_SEPARATOR);
+}
+
+/**
+ * Licences for third-party code VENDORED inside a package, below its own root (GOO-646).
+ *
+ * findLicenseText answers "what licence does this package publish?" at the package root. That
+ * structurally misses code a package copies in from elsewhere -- expo-updates' bspatch (BSD-2-Clause,
+ * Colin Percival), expo-router's react-helmet-async (Apache-2.0, The New York Times Company) -- each
+ * a distinct attribution owed to a distinct holder.
+ *
+ * WHICH COUNT AS SHIPPED. Every licence file below a shipped package's root, with no path
+ * exclusions. That is the same over-inclusive line shipsToUsers draws, for the same reason:
+ * attributing code that did not ship is harmless, omitting code that did is the violation. The
+ * worry that made this hard to scope -- that a recursive scan would drown in test fixtures,
+ * examples and bundled samples -- was MEASURED against apps/goodparts on 2026-09-18 rather than
+ * assumed: 902 shipped packages, 9 licence files below a root, in 8 packages, and not one under a
+ * test, fixture, example or docs path. One of the nine (@bcoe/v8-coverage's dist/lib/LICENSE.md) is
+ * byte-identical to its package's root licence and is dropped below; the other eight are real.
+ * A platform-specific file counts too: expo-updates' bzip2 is Android-only native source, but this
+ * document serves both platforms, and over-attributing on iOS costs nothing. If the count ever
+ * jumps, `coverage.vendored` in the checked-in file moves with it, so it surfaces in review.
+ *
+ * DETERMINISTIC AND HOST-INDEPENDENT, the generator's standing guarantee (GOO-640): symlinks are
+ * never followed, so nothing outside the package can be reached; a nested node_modules is skipped,
+ * because a nested install is its own package with its own entry; and results are sorted by path
+ * by code point, so directory-listing order cannot leak into the output.
+ *
+ * Deduplicated by CONTENT against the package's own licence and against each other, so a vendored
+ * copy of the root licence attributes no one twice.
+ */
+export function findVendoredLicences(packageRoot, lockfilePath) {
+  const dir = path.resolve(packageRoot, lockfilePath);
+  if (!existsSync(dir)) return [];
+
+  const found = [];
+  const walk = (absolute, relative) => {
+    let entries;
+    try {
+      entries = readdirSync(absolute, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      const child = relative ? `${relative}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (entry.name === 'node_modules') continue;
+        walk(path.join(absolute, entry.name), child);
+      } else if (entry.isFile() && relative && LICENSE_FILE_PATTERN.test(entry.name)) {
+        found.push(child);
+      }
+    }
+  };
+  walk(dir, '');
+  found.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+  const rootText = findLicenseText(packageRoot, lockfilePath);
+  const seen = new Set(rootText === null ? [] : rootText.split(TEXT_SEPARATOR));
+  const vendored = [];
+  for (const relative of found) {
+    let text;
+    try {
+      text = readFileSync(path.join(dir, relative), 'utf8').trim();
+    } catch {
+      continue;
+    }
+    if (text.length === 0 || seen.has(text)) continue;
+    seen.add(text);
+    vendored.push({ path: relative, text });
+  }
+  return vendored;
 }
 
 const textId = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -222,7 +296,15 @@ export function buildNotices(packages, packageRoot, noticeOverrides = {}, licenc
     // upstreams do is recorded in scripts/apache-notice-sweep.json — 1 of 23 for this tree — and
     // cannot be answered from the installed tarball, which usually omits it.
     const notice = noticeOverrides[noticeKey(pkg)]?.text ?? null;
-    entries.push({ name: pkg.name, version: pkg.version, license, notice, text: id, textFrom });
+    // Code vendored inside the package, each licence under its own holder (GOO-646). Held apart
+    // from `text` rather than joined into it, because it is not the package's licence:
+    // expo-router is MIT, the react-helmet-async inside it is Apache-2.0 from someone else.
+    const vendored = findVendoredLicences(packageRoot, pkg.path).map((v) => {
+      const vendoredId = textId(v.text);
+      texts[vendoredId] = v.text;
+      return { path: v.path, text: vendoredId };
+    });
+    entries.push({ name: pkg.name, version: pkg.version, license, notice, text: id, textFrom, vendored });
   }
   const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   const byNameVersion = (a, b) => compare(a.name, b.name) || compare(a.version, b.version);
@@ -237,6 +319,7 @@ export function buildNotices(packages, packageRoot, noticeOverrides = {}, licenc
       uniqueTexts: Object.keys(texts).length,
       platformSpecific: platformSpecific.length,
       notices: entries.filter((e) => e.notice !== null).length,
+      vendored: entries.reduce((sum, e) => sum + e.vendored.length, 0),
     },
     platformSpecific,
     packages: entries,

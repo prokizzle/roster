@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -9,6 +9,7 @@ import {
   LICENSE_FILE_PATTERN,
   buildNotices,
   findLicenseText,
+  findVendoredLicences,
   isHostBinary,
   shipsToUsers,
   staleLicenceKeys,
@@ -26,6 +27,8 @@ function modulesFixture(entries) {
     const dir = path.join(root, lockfilePath);
     mkdirSync(dir, { recursive: true });
     for (const [file, contents] of Object.entries(files)) {
+      // A filename may be a nested path (`vendor/bspatch/LICENSE`), for vendored-code fixtures.
+      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
       writeFileSync(path.join(dir, file), contents, 'utf8');
     }
   }
@@ -176,6 +179,78 @@ describe('findLicenseText', () => {
   });
 });
 
+describe('findVendoredLicences', () => {
+  // GOO-646. Third-party code vendored INSIDE a dependency carries its own licence and holder,
+  // below the package root where findLicenseText does not look.
+
+  it('finds a licence file below the package root, with where it sits', () => {
+    const root = modulesFixture([
+      ['node_modules/expo-updates', { LICENSE: 'MIT, Expo', 'vendor/bspatch/LICENSE': 'BSD-2-Clause, Colin Percival' }],
+    ]);
+    assert.deepEqual(findVendoredLicences(root, 'node_modules/expo-updates'), [
+      { path: 'vendor/bspatch/LICENSE', text: 'BSD-2-Clause, Colin Percival' },
+    ]);
+  });
+
+  it('does not treat the root licence as vendored', () => {
+    const root = modulesFixture([['node_modules/a', { LICENSE: 'MIT, A' }]]);
+    assert.deepEqual(findVendoredLicences(root, 'node_modules/a'), []);
+  });
+
+  it('skips a nested node_modules, which is its own package with its own entry', () => {
+    const root = modulesFixture([
+      ['node_modules/a', { LICENSE: 'MIT, A', 'node_modules/b/LICENSE': 'MIT, B' }],
+    ]);
+    assert.deepEqual(findVendoredLicences(root, 'node_modules/a'), []);
+  });
+
+  it('drops a nested copy of the package\'s own licence, which attributes no one new', () => {
+    // @bcoe/v8-coverage ships dist/lib/LICENSE.md byte-identical to its root LICENSE.md.
+    const root = modulesFixture([
+      ['node_modules/a', { 'LICENSE.md': 'MIT, Charles Samborski', 'dist/lib/LICENSE.md': 'MIT, Charles Samborski' }],
+    ]);
+    assert.deepEqual(findVendoredLicences(root, 'node_modules/a'), []);
+  });
+
+  it('keeps one copy of a vendored licence repeated under two paths', () => {
+    const root = modulesFixture([
+      ['node_modules/a', { LICENSE: 'MIT, A', 'x/LICENSE': 'BSD, Z', 'y/LICENSE': 'BSD, Z' }],
+    ]);
+    assert.deepEqual(findVendoredLicences(root, 'node_modules/a'), [{ path: 'x/LICENSE', text: 'BSD, Z' }]);
+  });
+
+  it('orders by path, so the output does not depend on the order the filesystem returns', () => {
+    const root = modulesFixture([
+      ['node_modules/a', { LICENSE: 'MIT, A', 'z/LICENSE': 'Z', 'b/LICENSE': 'B', 'm/deep/LICENSE': 'M' }],
+    ]);
+    assert.deepEqual(
+      findVendoredLicences(root, 'node_modules/a').map((v) => v.path),
+      ['b/LICENSE', 'm/deep/LICENSE', 'z/LICENSE'],
+    );
+  });
+
+  it('does not follow symlinks, which would make the result depend on the machine', () => {
+    const root = modulesFixture([
+      ['node_modules/a', { LICENSE: 'MIT, A' }],
+      ['elsewhere', { LICENSE: 'reached through a link' }],
+    ]);
+    symlinkSync(path.join(root, 'elsewhere'), path.join(root, 'node_modules/a/linked'));
+    assert.deepEqual(findVendoredLicences(root, 'node_modules/a'), []);
+  });
+
+  it('applies the same filename rule as the root scan, so source files are never read as licences', () => {
+    const root = modulesFixture([
+      ['node_modules/a', { LICENSE: 'MIT, A', 'vendor/license-check.js': 'code', 'vendor/LICENSE-MIT': 'MIT, V' }],
+    ]);
+    assert.deepEqual(findVendoredLicences(root, 'node_modules/a'), [{ path: 'vendor/LICENSE-MIT', text: 'MIT, V' }]);
+  });
+
+  it('returns nothing for a package that is not installed', () => {
+    const root = modulesFixture([]);
+    assert.deepEqual(findVendoredLicences(root, 'node_modules/missing'), []);
+  });
+});
+
 describe('buildNotices', () => {
   it('deduplicates identical license texts and points packages at the shared id', () => {
     const root = modulesFixture([
@@ -291,6 +366,7 @@ describe('buildNotices', () => {
       uniqueTexts: 1,
       platformSpecific: 0,
       notices: 0,
+      vendored: 0,
     });
   });
 });
@@ -461,5 +537,50 @@ describe('the CI gate', () => {
     const runsOn = ciJob.match(/^\s*runs-on:\s*(.+)$/m);
     assert.ok(runsOn, 'jobs.ci declares no runs-on');
     assert.equal(runsOn[1].trim(), '[self-hosted, linux]', 'jobs.ci must stay on the self-hosted linux pool');
+  });
+});
+
+describe('vendored attributions in the notices document', () => {
+  it('attaches each vendored licence to its package, alongside the package\'s own', () => {
+    const root = modulesFixture([
+      ['node_modules/expo-router', { LICENSE: 'MIT, Expo', 'vendor/react-helmet-async/LICENSE': 'Apache-2.0, NYT' }],
+    ]);
+    const doc = buildNotices([pkg('expo-router')], root);
+    const [entry] = doc.packages;
+    assert.equal(doc.texts[entry.text], 'MIT, Expo');
+    assert.equal(entry.vendored.length, 1);
+    assert.equal(entry.vendored[0].path, 'vendor/react-helmet-async/LICENSE');
+    assert.equal(doc.texts[entry.vendored[0].text], 'Apache-2.0, NYT');
+  });
+
+  it('gives every package a vendored list, empty when there is none, so the shape is uniform', () => {
+    const root = modulesFixture([['node_modules/a', { LICENSE: 'MIT, A' }]]);
+    assert.deepEqual(buildNotices([pkg('a')], root).packages[0].vendored, []);
+  });
+
+  it('shares one text entry when a vendored licence matches another package\'s', () => {
+    const root = modulesFixture([
+      ['node_modules/a', { LICENSE: 'MIT, A', 'vendor/LICENSE': 'MIT, Shared' }],
+      ['node_modules/b', { LICENSE: 'MIT, Shared' }],
+    ]);
+    const doc = buildNotices([pkg('a'), pkg('b')], root);
+    const a = doc.packages.find((p) => p.name === 'a');
+    const b = doc.packages.find((p) => p.name === 'b');
+    assert.equal(a.vendored[0].text, b.text);
+  });
+
+  it('counts vendored attributions in coverage, so growth shows up in review', () => {
+    const root = modulesFixture([
+      ['node_modules/a', { LICENSE: 'MIT, A', 'x/LICENSE': 'X', 'y/LICENSE': 'Y' }],
+      ['node_modules/b', { LICENSE: 'MIT, B' }],
+    ]);
+    assert.equal(buildNotices([pkg('a'), pkg('b')], root).coverage.vendored, 2);
+  });
+
+  it('still attributes vendored code in a package whose own root ships no licence', () => {
+    const root = modulesFixture([['node_modules/a', { 'third-party/LICENSE': 'BSD, Upstream' }]]);
+    const doc = buildNotices([pkg('a')], root);
+    assert.equal(doc.withoutText.length, 1);
+    assert.equal(doc.texts[doc.packages[0].vendored[0].text], 'BSD, Upstream');
   });
 });
