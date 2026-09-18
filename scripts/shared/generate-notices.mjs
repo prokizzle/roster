@@ -169,8 +169,11 @@ export function findLicenseText(packageRoot, lockfilePath) {
  * worry that made this hard to scope -- that a recursive scan would drown in test fixtures,
  * examples and bundled samples -- was MEASURED against apps/goodparts on 2026-09-18 rather than
  * assumed: 902 shipped packages, 9 licence files below a root, in 8 packages, and not one under a
- * test, fixture, example or docs path. One of the nine (@bcoe/v8-coverage's dist/lib/LICENSE.md) is
- * byte-identical to its package's root licence and is dropped below; the other eight are real.
+ * test, fixture, example or docs path. Two of the nine duplicate text the package is already
+ * attributed with and are dropped below: @bcoe/v8-coverage's dist/lib/LICENSE.md matches its own
+ * root licence, and @react-native/debugger-frontend's dist/third-party/LICENSE matches the text the
+ * upstream sweep supplies for it, since its root ships none. The other seven, in six packages,
+ * are real.
  * A platform-specific file counts too: expo-updates' bzip2 is Android-only native source, but this
  * document serves both platforms, and over-attributing on iOS costs nothing. If the count ever
  * jumps, `coverage.vendored` in the checked-in file moves with it, so it surfaces in review.
@@ -180,10 +183,10 @@ export function findLicenseText(packageRoot, lockfilePath) {
  * because a nested install is its own package with its own entry; and results are sorted by path
  * by code point, so directory-listing order cannot leak into the output.
  *
- * Deduplicated by CONTENT against the package's own licence and against each other, so a vendored
- * copy of the root licence attributes no one twice.
+ * Deduplicated by CONTENT against the text the package is attributed with -- its tarball root or,
+ * failing that, the upstream sweep -- and against each other, so no licence is attributed twice.
  */
-export function findVendoredLicences(packageRoot, lockfilePath) {
+export function findVendoredLicences(packageRoot, lockfilePath, attributedText) {
   const dir = path.resolve(packageRoot, lockfilePath);
   if (!existsSync(dir)) return [];
 
@@ -209,8 +212,14 @@ export function findVendoredLicences(packageRoot, lockfilePath) {
   walk(dir, '');
   found.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
-  const rootText = findLicenseText(packageRoot, lockfilePath);
-  const seen = new Set(rootText === null ? [] : rootText.split(TEXT_SEPARATOR));
+  // Compared against the text the package is ACTUALLY attributed with, which is not always the
+  // tarball's: a package shipping no root licence gets its text from the upstream sweep, and that
+  // can be the very file it vendors. @react-native/debugger-frontend is exactly that case, and
+  // comparing against the tarball root alone attributed it twice. Callers that have resolved the
+  // text pass it; otherwise the tarball root is the best available answer.
+  const alreadyAttributed =
+    attributedText === undefined ? findLicenseText(packageRoot, lockfilePath) : attributedText;
+  const seen = new Set(alreadyAttributed === null ? [] : alreadyAttributed.split(TEXT_SEPARATOR));
   const vendored = [];
   for (const relative of found) {
     let text;
@@ -299,7 +308,7 @@ export function buildNotices(packages, packageRoot, noticeOverrides = {}, licenc
     // Code vendored inside the package, each licence under its own holder (GOO-646). Held apart
     // from `text` rather than joined into it, because it is not the package's licence:
     // expo-router is MIT, the react-helmet-async inside it is Apache-2.0 from someone else.
-    const vendored = findVendoredLicences(packageRoot, pkg.path).map((v) => {
+    const vendored = findVendoredLicences(packageRoot, pkg.path, text).map((v) => {
       const vendoredId = textId(v.text);
       texts[vendoredId] = v.text;
       return { path: v.path, text: vendoredId };

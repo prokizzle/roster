@@ -577,6 +577,21 @@ describe('vendored attributions in the notices document', () => {
     assert.equal(buildNotices([pkg('a'), pkg('b')], root).coverage.vendored, 2);
   });
 
+  it('does not repeat a vendored licence that matches the package\'s UPSTREAM-SWEPT text', () => {
+    // @react-native/debugger-frontend ships no root licence, so its text comes from the upstream
+    // sweep (GOO-644) -- and the file vendored at dist/third-party/LICENSE is that same text. The
+    // tarball-root comparison alone could not see it, so it was attributed twice.
+    const root = modulesFixture([
+      ['node_modules/a', { 'dist/third-party/LICENSE': 'BSD-3-Clause, Meta; The Chromium Authors' }],
+    ]);
+    const overrides = {
+      'a@1.0.0': { text: 'BSD-3-Clause, Meta; The Chromium Authors', upstream: 'https://example.test/a' },
+    };
+    const [entry] = buildNotices([pkg('a')], root, {}, overrides).packages;
+    assert.equal(entry.textFrom, 'https://example.test/a');
+    assert.deepEqual(entry.vendored, []);
+  });
+
   it('still attributes vendored code in a package whose own root ships no licence', () => {
     const root = modulesFixture([['node_modules/a', { 'third-party/LICENSE': 'BSD, Upstream' }]]);
     const doc = buildNotices([pkg('a')], root);
