@@ -22,7 +22,7 @@ describe('migrate', () => {
     const [{ user_version }] = await driver.all<{ user_version: number }>('PRAGMA user_version');
     expect(user_version).toBe(SCHEMA_VERSION);
     const tables = await driver.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
-    expect(tables.map((t) => t.name)).toEqual(['aliases', 'mentions', 'people', 'weeks']);
+    expect(tables.map((t) => t.name)).toEqual(['aliases', 'episodes', 'mentions', 'people', 'weeks']);
     await driver.close();
   });
 

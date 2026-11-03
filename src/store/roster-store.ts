@@ -1,6 +1,7 @@
 import type { LinkResult, RosterPerson } from '../extract/link';
 import type { RosterKind } from '../extract/schema';
 import type { SqlDriver } from './driver';
+import { episodeQueries } from './episodes';
 import { migrate } from './migrations';
 
 /** A roster person as stored: link.ts's view plus their traits. */
@@ -41,6 +42,18 @@ export interface Mention extends NewMention {
   personId: string | null;
 }
 
+export type EpisodePath = 'onDevice' | 'privateCloudCompute';
+export interface NewEpisode {
+  title: string;
+  /** The share text. */
+  text: string;
+  path: EpisodePath;
+}
+export interface StoredEpisode extends NewEpisode {
+  weekId: string;
+  writtenAt: string;
+}
+
 export interface MentionCount {
   personId: string;
   mentions: number;
@@ -58,6 +71,9 @@ export interface RosterStore {
   addMentions(weekId: string, mentions: readonly NewMention[]): Promise<void>;
   mentionsForWeek(weekId: string): Promise<Mention[]>;
   mentionCounts(): Promise<MentionCount[]>;
+  /** Writes or replaces the week's episode. */
+  saveEpisode(weekId: string, episode: NewEpisode): Promise<void>;
+  episodeForWeek(weekId: string): Promise<StoredEpisode | null>;
   /** Empties every table. Delete-account calls this, then the driver's file removal. */
   wipe(): Promise<void>;
   close(): Promise<void>;
@@ -205,8 +221,9 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
         'SELECT person_id AS personId, COUNT(*) AS mentions, COUNT(DISTINCT week_id) AS weeks FROM mentions WHERE person_id IS NOT NULL GROUP BY person_id ORDER BY mentions DESC, personId',
       );
     },
+    ...episodeQueries(driver, now),
     async wipe() {
-      await driver.exec('DELETE FROM mentions; DELETE FROM aliases; DELETE FROM weeks; DELETE FROM people;');
+      await driver.exec('DELETE FROM episodes; DELETE FROM mentions; DELETE FROM aliases; DELETE FROM weeks; DELETE FROM people;');
     },
     close: () => driver.close(),
   };

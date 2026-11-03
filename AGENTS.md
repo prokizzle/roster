@@ -58,8 +58,19 @@ week. `src/store/` is the SQLite store (roster, aliases, weeks, mentions) behind
 analytics client (`no-network.test.ts`). `extract-week.fixture.test.ts` replays recorded on-device
 outputs for five synthetic weeks; decision 004 records what was measured and what is stubbed.
 
+## The weekly episode (goodparts-0pp)
+`src/episode/` writes the latest extracted week's episode from the structured roster only
+(`standings.ts` ranks and names the movement; no notes text reaches the prompt), with the seed
+pack's tone as instructions (`prompt.ts`). `path.ts` picks Private Cloud Compute when available and
+under quota, else the device, and falls back to the device on a PCC error or a 20 s deadline.
+`names.ts` scrubs every stored first name from the answer before it is rendered or saved
+(`episodes` table, schema v2). `EpisodeScreen` is the first screen: progress while writing, the
+text and a share sheet when ready. Decision 005. Episode fixtures are not recorded yet (the host
+model is down); tests script `respond`.
+
 ## What is not here yet
 - Supabase client, anonymous sign-in and bind-session: goodparts-tqm.
 - A notes source and the nightly wiring that calls `extractWeek` on it.
+- The paywall around `EpisodeScreen` (goodparts-22y) and the recorded episode fixture.
 - Biome does not lint `modules/*/src` yet; the root `biome.json` covers `apps/roster/src` only.
 - The App Store Connect record and the `submit` block in `eas.json`: Nick.

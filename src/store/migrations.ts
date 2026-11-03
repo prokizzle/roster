@@ -6,7 +6,7 @@ import type { SqlDriver } from './driver';
  * `PRAGMA user_version`; a new version appends a step, never edits an old one. Nothing here is
  * synced anywhere: the wiki locks first names and notes to the phone.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const MIGRATIONS: readonly string[] = [
   `
@@ -46,6 +46,16 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX mentions_week ON mentions(week_id);
   CREATE INDEX mentions_person ON mentions(person_id);
+  `,
+  // goodparts-0pp: the written episode per week, so opening the app shows it without a rewrite.
+  `
+  CREATE TABLE episodes (
+    week_id TEXT PRIMARY KEY REFERENCES weeks(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    text TEXT NOT NULL,
+    path TEXT NOT NULL CHECK (path IN ('onDevice', 'privateCloudCompute')),
+    written_at TEXT NOT NULL
+  );
   `,
 ];
 

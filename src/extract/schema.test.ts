@@ -102,6 +102,11 @@ describe('parseEnrichment', () => {
     ...over,
   });
 
+  it('drops a nickname that is the first name', () => {
+    const [p] = parseEnrichment({ people: [row({ nicknames: ['Priya', 'priya', 'The Planner'] })] }, standings);
+    expect(p.nicknames).toEqual(['The Planner']);
+  });
+
   it('keeps a well-formed row', () => {
     const [p] = parseEnrichment({ people: [row()] }, standings);
     expect(p).toEqual({

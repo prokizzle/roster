@@ -183,7 +183,8 @@ export function parseEnrichment(payload: unknown, standings: readonly string[]):
         label: text(p.label),
         rosterKind: (ROSTER_KINDS as readonly string[]).includes(kind) ? (kind as RosterKind) : 'other',
         firstName: firstName.length > 0 ? firstName : null,
-        nicknames: cleanNicknames(p.nicknames),
+        // A nickname equal to the first name would let the name through every nickname-only surface.
+        nicknames: cleanNicknames(p.nicknames).filter((n) => n.toLowerCase() !== firstName.toLowerCase()),
         traits: cleanTraits(p.traits, standings),
       };
     })

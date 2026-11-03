@@ -8,7 +8,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const ROOTS = ['src/extract', 'src/store'];
+const ROOTS = ['src/extract', 'src/store', 'src/episode'];
 const FORBIDDEN_IMPORTS = /from\s+['"](@supabase\/|posthog|@sentry\/|expo-network|axios|cross-fetch|node-fetch|@react-native-async-storage)/;
 const FORBIDDEN_CALLS = /\b(fetch|XMLHttpRequest|WebSocket|navigator\.sendBeacon)\s*\(/;
 
@@ -24,7 +24,7 @@ describe('extract and store stay off the network', () => {
   const files = ROOTS.flatMap((root) => sourceFiles(join(process.cwd(), root)));
 
   it('covers the modules', () => {
-    expect(files.length).toBeGreaterThan(8);
+    expect(files.length).toBeGreaterThan(12);
   });
 
   it.each(files.map((f) => [relative(process.cwd(), f), f]))('%s imports no client and calls no fetch', (_label, file) => {
@@ -33,8 +33,9 @@ describe('extract and store stay off the network', () => {
     expect(source).not.toMatch(FORBIDDEN_CALLS);
   });
 
-  it('only the orchestrator and the local store import the native module', () => {
-    const importers = files.filter((f) => /from\s+'[^']*modules\/foundation-models/.test(readFileSync(f, 'utf8')));
-    expect(importers.map((f) => relative(process.cwd(), f)).sort()).toEqual(['src/extract/extract-week.ts', 'src/store/local-store.ts']);
+  it('only the local store and the episode screen import native code; every other reference is a type', () => {
+    // Type-only imports carry no code; the two value importers are the model call and the directory protection.
+    const importers = files.filter((f) => /^\s*import (?!type )[^;]*from\s+['"][^'"]*modules\/foundation-models/m.test(readFileSync(f, 'utf8')));
+    expect(importers.map((f) => relative(process.cwd(), f)).sort()).toEqual(['src/episode/EpisodeScreen.tsx', 'src/store/local-store.ts']);
   });
 });
