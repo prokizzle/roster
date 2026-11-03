@@ -27,6 +27,17 @@
       },
       "channel": "preview"
     },
+    "testflight": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1"
+      },
+      "env": {
+        "ROSTER_PCC_ENTITLEMENT": "1"
+      },
+      "channel": "testflight"
+    },
     "production": {
       "autoIncrement": true,
       "ios": {

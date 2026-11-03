@@ -33,7 +33,7 @@ root package.
   survive the bridge.
 - `app.plugin.js`: the PCC entitlement behind a flag that defaults off (plugin option or
   `ROSTER_PCC_ENTITLEMENT=1`), mirrored into Info.plist so the native side can refuse PCC before
-  an unentitled call.
+  an unentitled call. Granted 2026-11-02; on in the `testflight` EAS profile, off elsewhere.
 
 ## Consequences
 

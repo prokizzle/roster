@@ -42,14 +42,19 @@ order, then the rest sorted by name, because `JSONSerialization` drops key order
 
 `app.plugin.js` writes `com.apple.developer.private-cloud-compute` only when asked: the plugin
 option `privateCloudCompute: true`, or `ROSTER_PCC_ENTITLEMENT=1` in the build environment.
-Default off, so builds sign before Apple grants the entitlement. The same flag writes
+Default off, so a build whose provisioning profile lacks the entitlement still signs. The same flag writes
 `RosterPrivateCloudComputeEntitled` into Info.plist; the native side refuses PCC with
 `entitlementMissing` before touching the model when it is false, because an unentitled PCC
 call can trap the process on iOS (on the GOO-1119 macOS host it threw `LanguageModelError -1`
 wrapping `ModelManagerServices.ModelManagerError 1046`, which the mapper also catches).
 
-Once granted: set the env flag in the EAS profile, or pass the option in app.json. Either
-moves Roster's fingerprint (a new entitlement is a native change), so it is a store build.
+Apple granted the entitlement on 2026-11-02 and it is enabled on the App ID. The `testflight`
+profile in `eas.json` sets the flag and builds for store distribution, uploaded to internal
+TestFlight only; `development` and `preview` leave it off. The device-build train is version
+0.1.0 with the build number managed by EAS (`appVersionSource: remote`); 1.0.0 stays for the
+store. Confirm a signed build with
+`codesign -d --entitlements :- Payload/Roster.app 2>&1 | grep -A1 private-cloud-compute` (the
+`-d` summary goes to stderr, the entitlements to stdout; merge them).
 
 ## Tests
 
