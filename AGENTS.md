@@ -41,6 +41,13 @@ approved; change it only with his sign-off, and keep `schema.ts` (shape, forbidd
 `real-name.ts` (real-name-shaped nicknames) green. Serving it from the backend waits until a pack
 must change without a store build.
 
+## Purchases
+`src/purchases/`: RevenueCat for the paid weekly episode (goodparts-22y, decision 003). Its own
+RevenueCat project, entitlement `episodes`. The app never sets a RevenueCat app user id, so the
+shared Supabase uid cannot reach RevenueCat; a test enforces it. `useEpisodesEntitlement` stays
+locked until CustomerInfo says the entitlement is active. The public key is EAS env
+`EXPO_PUBLIC_RC_IOS_KEY`. Products wait for App Store Connect (Paid Applications Schedule).
+
 ## What is not here yet
 - Supabase client, anonymous sign-in and bind-session: goodparts-tqm.
 - Biome does not lint `modules/*/src` yet; the root `biome.json` covers `apps/roster/src` only.
