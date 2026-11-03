@@ -31,12 +31,10 @@ npm start
 ## Native modules
 `modules/foundation-models/`: Apple Foundation Models (on-device and Private Cloud Compute) with a
 JSON-Schema-guided `respond`, typed errors, and the PCC entitlement behind a flag that defaults off
-(`README.md` there; decision 002). Background task registration is goodparts-7si.
+(`README.md` there; decision 002). The same module registers the nightly `BGProcessingTask`
+(`com.feelingmindful.roster.nightly`, external power required) and logs its runs on the phone.
 
 ## What is not here yet
 - Supabase client, anonymous sign-in and bind-session: goodparts-tqm.
-- Biome lint: the root `biome.json` and the `biome` workflow do not include this folder yet;
-  goodparts-024 adds it, with the `lint` script.
-- CI wiring (detect step, path filters, license gate list, supabase-js pin, Dependabot): goodparts-024.
-- The on-device Foundation Models / Private Cloud Compute Expo module: goodparts-8kk.
+- Biome does not lint `modules/*/src` yet; the root `biome.json` covers `apps/roster/src` only.
 - The App Store Connect record and the `submit` block in `eas.json`: Nick.

@@ -10,12 +10,20 @@
 // it and refuses PCC with `entitlementMissing` before touching the model, because an unentitled
 // PCC respond() can trap the process on iOS instead of throwing.
 //
+// The nightly BGProcessingTask (goodparts-7si) needs its identifier in
+// BGTaskSchedulerPermittedIdentifiers and the `processing` background mode; both are written
+// unconditionally. The identifier is the production name: the list lives in Info.plist, so a
+// rename later costs a store build, and the probe task and the real nightly run are one task.
+//
 // `expo/config-plugins` is required lazily, as in apps/goodparts/plugins: the pure half is what
 // the tests use.
 
 const PCC_ENTITLEMENT = 'com.apple.developer.private-cloud-compute';
 const INFO_PLIST_KEY = 'RosterPrivateCloudComputeEntitled';
 const ENV_FLAG = 'ROSTER_PCC_ENTITLEMENT';
+/** Mirrors `nightlyTaskIdentifier` in ios/Core/NightlyTaskLog.swift; plugin.test.ts pins them together. */
+const NIGHTLY_TASK_IDENTIFIER = 'com.feelingmindful.roster.nightly';
+const PROCESSING_MODE = 'processing';
 
 /** Pure: whether this build claims the entitlement. The option wins; else the env flag; else off. */
 function isPrivateCloudComputeEnabled(options, env) {
@@ -36,6 +44,21 @@ function applyInfoPlist(infoPlist, enabled) {
   return { ...infoPlist, [INFO_PLIST_KEY]: enabled };
 }
 
+/** Pure: adds a value to a plist array key once, without touching the input. */
+function appendOnce(list, value) {
+  const current = Array.isArray(list) ? list : [];
+  return current.includes(value) ? current : [...current, value];
+}
+
+/** Pure: the Info.plist with the nightly task permitted and the processing background mode on. */
+function applyBackgroundTask(infoPlist) {
+  return {
+    ...infoPlist,
+    BGTaskSchedulerPermittedIdentifiers: appendOnce(infoPlist.BGTaskSchedulerPermittedIdentifiers, NIGHTLY_TASK_IDENTIFIER),
+    UIBackgroundModes: appendOnce(infoPlist.UIBackgroundModes, PROCESSING_MODE),
+  };
+}
+
 function withRosterFoundationModels(config, options) {
   const { withEntitlementsPlist, withInfoPlist } = require('expo/config-plugins');
   const enabled = isPrivateCloudComputeEnabled(options, process.env);
@@ -44,7 +67,7 @@ function withRosterFoundationModels(config, options) {
     return config;
   });
   return withInfoPlist(config, (config) => {
-    config.modResults = applyInfoPlist(config.modResults, enabled);
+    config.modResults = applyBackgroundTask(applyInfoPlist(config.modResults, enabled));
     return config;
   });
 }
@@ -53,6 +76,8 @@ module.exports = withRosterFoundationModels;
 module.exports.isPrivateCloudComputeEnabled = isPrivateCloudComputeEnabled;
 module.exports.applyEntitlements = applyEntitlements;
 module.exports.applyInfoPlist = applyInfoPlist;
+module.exports.applyBackgroundTask = applyBackgroundTask;
+module.exports.NIGHTLY_TASK_IDENTIFIER = NIGHTLY_TASK_IDENTIFIER;
 module.exports.PCC_ENTITLEMENT = PCC_ENTITLEMENT;
 module.exports.INFO_PLIST_KEY = INFO_PLIST_KEY;
 module.exports.ENV_FLAG = ENV_FLAG;

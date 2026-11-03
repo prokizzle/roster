@@ -55,14 +55,43 @@ moves Roster's fingerprint (a new entitlement is a native change), so it is a st
 
 ```bash
 cd apps/roster && npm test                                   # vitest: wrapper, errors, plugin
-cd apps/roster/modules/foundation-models && swift test       # Swift Testing: schema builder, error mapping (macOS 27 host)
+cd apps/roster/modules/foundation-models && swift test       # Swift Testing: schema builder, error mapping, nightly task coordinator (macOS 27 host)
 ```
 
 `Package.swift` exists for `swift test` only; the pod compiles the same `ios/Core` files. Keep
 framework-touching code in `ios/RosterFoundationModelsModule.swift` and pure logic in `ios/Core`,
 as BecomingOne's packages do with Tuist.
 
+## Nightly background task (goodparts-7si)
+
+One `BGProcessingTask`, identifier `com.feelingmindful.roster.nightly`, with
+`requiresExternalPower = true` and no network requirement (expo-background-task hardcodes external
+power off, hence the native registration). The production name is used from the start: the
+permitted list lives in Info.plist, so a rename later costs a store build.
+
+- `RosterNightlyTaskAppDelegateSubscriber` registers the handler in `didFinishLaunching`, as
+  BGTaskScheduler requires, and closes any run the previous process left open as `interrupted`.
+- The handler resubmits the request first (floor: 20 hours), then starts a run. `scheduleNightlyTask()`
+  from JS submits the first one; `cancelNightlyTask()` withdraws it.
+- `NightlyTaskCoordinator` (Core, tested) hands each run to JS exactly once. A run that starts
+  before JS has subscribed (a cold background launch) waits natively and is delivered when the
+  first listener attaches, or when JS pulls `pendingRuns()` on subscribe. The five-minute native
+  timeout starts at delivery, not at the task start.
+- `subscribeNightlyTask(handler)` attaches both event listeners, then pulls pending runs, and
+  dedupes by `runId`. The handler returns `'completed'` or `'failed'` (optionally with a detail
+  string); a throw is `failed` with the message. Its `AbortSignal` fires when iOS expires the task.
+- Every run is logged locally to `<Application Support>/roster/nightly-task.jsonl`: a start line and
+  one end line with duration and outcome (`completed`, `failed`, `expired`, `timedOut`,
+  `interrupted`). `readNightlyLog(limit)` returns the newest lines. No content is logged.
+- The config plugin adds the identifier to `BGTaskSchedulerPermittedIdentifiers` and `processing`
+  to `UIBackgroundModes`, both unconditionally and idempotently.
+
+Whether the model runs inside the task is open until goodparts-eqg's device nights report; if it
+cannot, the nightly step moves to app open and the log says so.
+
+To exercise the task on a debug build, pause in the debugger after `scheduleNightlyTask()` and run
+`e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"com.feelingmindful.roster.nightly"]`.
+
 ## Not here
 
-Background task registration (`BGProcessingTask`, external power) is goodparts-7si. Streaming,
-tool calling and transcripts are not exposed; add them when a caller needs them.
+Streaming, tool calling and transcripts are not exposed; add them when a caller needs them.
