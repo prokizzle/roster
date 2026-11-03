@@ -68,9 +68,18 @@ under quota, else the device, and falls back to the device on a PCC error or a 2
 text and a share sheet when ready. Decision 005. Episode fixtures are not recorded yet (the host
 model is down); tests script `respond`.
 
+## Error monitoring
+`src/observability/`: Sentry, project `roster-ios`, errors only (goodparts-3gt.3, decision 006).
+Off unless the build has EAS env `EXPO_PUBLIC_SENTRY_DSN`. `scrub.ts` rebuilds every event and
+breadcrumb from an allowlist (error class, `FailureCode`, stage); no note, name or nickname may
+reach Sentry, and `scrub.test.ts` holds that. Report caught errors with `reportError(error, stage)`.
+Never add a replay, trace or profile sample rate: the SDK starts the feature for any number, 0
+included.
+
 ## What is not here yet
 - Supabase client, anonymous sign-in and bind-session: goodparts-tqm.
 - A notes source and the nightly wiring that calls `extractWeek` on it.
 - The paywall around `EpisodeScreen` (goodparts-22y) and the recorded episode fixture.
+- Sentry source map upload: `SENTRY_DISABLE_AUTO_UPLOAD` is on in every profile.
 - Biome does not lint `modules/*/src` yet; the root `biome.json` covers `apps/roster/src` only.
 - The App Store Connect record and the `submit` block in `eas.json`: Nick.

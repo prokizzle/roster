@@ -18,6 +18,7 @@
         }
       ],
       "expo-status-bar",
+      "@sentry/react-native/expo",
       [
         "expo-build-properties",
         {

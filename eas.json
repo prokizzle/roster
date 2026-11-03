@@ -14,7 +14,10 @@
       "android": {
         "image": "ubuntu-26.04-jdk-17-ndk-r27b-sdk-58"
       },
-      "channel": "development"
+      "channel": "development",
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
     },
     "preview": {
       "distribution": "internal",
@@ -25,7 +28,10 @@
       "android": {
         "image": "ubuntu-26.04-jdk-17-ndk-r27b-sdk-58"
       },
-      "channel": "preview"
+      "channel": "preview",
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
     },
     "testflight": {
       "distribution": "store",
@@ -34,7 +40,8 @@
         "image": "macos-tahoe-26.6-xcode-27.1"
       },
       "env": {
-        "ROSTER_PCC_ENTITLEMENT": "1"
+        "ROSTER_PCC_ENTITLEMENT": "1",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       },
       "channel": "testflight"
     },
@@ -46,7 +53,10 @@
       "android": {
         "image": "ubuntu-26.04-jdk-17-ndk-r27b-sdk-58"
       },
-      "channel": "production"
+      "channel": "production",
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
     }
   }
 }
