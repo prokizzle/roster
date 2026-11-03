@@ -34,6 +34,13 @@ JSON-Schema-guided `respond`, typed errors, and the PCC entitlement behind a fla
 (`README.md` there; decision 002). The same module registers the nightly `BGProcessingTask`
 (`com.feelingmindful.roster.nightly`, external power required) and logs its runs on the phone.
 
+## Seed pack
+`src/seed/seed-pack.v1.json` is the v1 seed pack (goodparts-ahy): nickname style examples, episode
+tone notes and archetype illustration references, bundled in the app. Its content is copy Nick
+approved; change it only with his sign-off, and keep `schema.ts` (shape, forbidden terms) and
+`real-name.ts` (real-name-shaped nicknames) green. Serving it from the backend waits until a pack
+must change without a store build.
+
 ## What is not here yet
 - Supabase client, anonymous sign-in and bind-session: goodparts-tqm.
 - Biome does not lint `modules/*/src` yet; the root `biome.json` covers `apps/roster/src` only.
