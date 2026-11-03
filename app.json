@@ -26,7 +26,8 @@
             "enableSceneSupport": true
           }
         }
-      ]
+      ],
+      "./modules/foundation-models/app.plugin.js"
     ],
     "ios": {
       "supportsTablet": false,

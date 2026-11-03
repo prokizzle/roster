@@ -48,3 +48,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# swift test output of modules/*/Package.swift
+modules/*/.build/

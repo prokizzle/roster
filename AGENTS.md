@@ -21,11 +21,17 @@ Expo-API code.
 npm install         # Node ^22.22.2 || ^24.15.0
 npm run typecheck   # tsc --noEmit
 npm test            # vitest run
+(cd modules/foundation-models && swift test)   # Swift core tests, macOS 27 host
 npm start
 ```
 
 ## Context Mesh
 `context/intent/project-intent.md` first, then the numbered decisions in `context/decisions/`.
+
+## Native modules
+`modules/foundation-models/`: Apple Foundation Models (on-device and Private Cloud Compute) with a
+JSON-Schema-guided `respond`, typed errors, and the PCC entitlement behind a flag that defaults off
+(`README.md` there; decision 002). Background task registration is goodparts-7si.
 
 ## What is not here yet
 - Supabase client, anonymous sign-in and bind-session: goodparts-tqm.
