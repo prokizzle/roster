@@ -1,0 +1,58 @@
+{
+  "$comment": "The four roster people the writer already keeps when week 1 runs. entity maps each to its gold id.",
+  "people": [
+    {
+      "entity": "gym_guy",
+      "knownAs": "Theo from the gym",
+      "kind": "roster",
+      "nickname": "Deadlift Spotter",
+      "firstName": "Theo",
+      "traits": [
+        "patient",
+        "shows up"
+      ],
+      "aliases": [
+        "gym Theo"
+      ]
+    },
+    {
+      "entity": "nurse",
+      "knownAs": "Marcus the ER nurse",
+      "kind": "roster",
+      "nickname": "Night Shift",
+      "firstName": "Marcus",
+      "traits": [
+        "calm"
+      ],
+      "aliases": [
+        "the nurse"
+      ]
+    },
+    {
+      "entity": "cafe_guy",
+      "knownAs": "Devon from the cafe on Fourth",
+      "kind": "roster",
+      "nickname": "Fourth Street",
+      "firstName": "Devon",
+      "traits": [
+        "late"
+      ],
+      "aliases": [
+        "the cafe manager"
+      ]
+    },
+    {
+      "entity": "architect",
+      "knownAs": "Julian the architect",
+      "kind": "roster",
+      "nickname": "The Architect",
+      "firstName": "Julian",
+      "traits": [
+        "slow burn"
+      ],
+      "aliases": [
+        "the architect"
+      ]
+    }
+  ]
+}

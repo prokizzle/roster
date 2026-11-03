@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import plugin from '../app.plugin.js';
 
-const { applyEntitlements, applyInfoPlist, ENV_FLAG, INFO_PLIST_KEY, isPrivateCloudComputeEnabled, PCC_ENTITLEMENT } = plugin;
+const { applyEntitlements, applyInfoPlist, DATA_PROTECTION_CLASS, DATA_PROTECTION_ENTITLEMENT, ENV_FLAG, INFO_PLIST_KEY, isPrivateCloudComputeEnabled, PCC_ENTITLEMENT } = plugin;
 
 describe('PCC entitlement flag', () => {
   it('is off by default', () => {
@@ -27,12 +27,27 @@ describe('entitlements', () => {
     const input = { 'aps-environment': 'production' };
     const on = applyEntitlements(input, true);
     expect(on[PCC_ENTITLEMENT]).toBe(true);
+    expect(on[DATA_PROTECTION_ENTITLEMENT]).toBe(DATA_PROTECTION_CLASS);
     expect(on['aps-environment']).toBe('production');
     expect(input).toEqual({ 'aps-environment': 'production' });
   });
 
-  it('removes a stale key when disabled', () => {
-    expect(applyEntitlements({ [PCC_ENTITLEMENT]: true }, false)).toEqual({});
+  it('removes a stale PCC key when disabled and still writes data protection', () => {
+    expect(applyEntitlements({ [PCC_ENTITLEMENT]: true }, false)).toEqual({ [DATA_PROTECTION_ENTITLEMENT]: DATA_PROTECTION_CLASS });
+  });
+});
+
+describe('data protection (goodparts-82q)', () => {
+  it('always writes the default-data-protection entitlement with the complete-until-first-unlock class', () => {
+    expect(DATA_PROTECTION_ENTITLEMENT).toBe('com.apple.developer.default-data-protection');
+    expect(DATA_PROTECTION_CLASS).toBe('NSFileProtectionCompleteUntilFirstUserAuthentication');
+    expect(applyEntitlements({}, false)[DATA_PROTECTION_ENTITLEMENT]).toBe(DATA_PROTECTION_CLASS);
+    expect(applyEntitlements({}, true)[DATA_PROTECTION_ENTITLEMENT]).toBe(DATA_PROTECTION_CLASS);
+  });
+
+  it('is the one constant the Swift side mirrors', () => {
+    const swift = readFileSync(resolve(process.cwd(), 'modules/foundation-models/ios/Core/DirectoryProtection.swift'), 'utf8');
+    expect(swift).toContain(`public static let protectionClass = "${DATA_PROTECTION_CLASS}"`);
   });
 });
 

@@ -1,0 +1,285 @@
+{
+  "$comment": "Hand-labelled gold for the five synthetic weeks: every surface label, the entity it names, and the roster kind. From spikes/goo1119/fixtures/gold.json.",
+  "rows": [
+    {
+      "week": 1,
+      "label": "Theo from the gym",
+      "context": "Theo from the gym spotted me on deadlifts again and remembered my sister is moving",
+      "entity": "gym_guy",
+      "kind": "roster",
+      "firstName": "Theo"
+    },
+    {
+      "week": 1,
+      "label": "my best friend Priya",
+      "context": "my best friend Priya came over and we did the spreadsheet thing",
+      "entity": "best_friend",
+      "kind": "friend",
+      "firstName": "Priya"
+    },
+    {
+      "week": 1,
+      "label": "Marcus",
+      "context": "Marcus we had a quiet dinner; he is calm in a way I am not",
+      "entity": "nurse",
+      "kind": "roster",
+      "firstName": "Marcus"
+    },
+    {
+      "week": 1,
+      "label": "the nurse",
+      "context": "the nurse planned nothing, reacted to my plan",
+      "entity": "nurse",
+      "kind": "roster",
+      "firstName": "Marcus"
+    },
+    {
+      "week": 1,
+      "label": "gym Theo",
+      "context": "gym Theo sent a meme about leg day; he laughs at his own jokes",
+      "entity": "gym_guy",
+      "kind": "roster",
+      "firstName": "Theo"
+    },
+    {
+      "week": 1,
+      "label": "Devon",
+      "context": "Devon was late and did not mention it",
+      "entity": "cafe_guy",
+      "kind": "roster",
+      "firstName": "Devon"
+    },
+    {
+      "week": 1,
+      "label": "Julian",
+      "context": "Julian sent a photo of a building and nothing else",
+      "entity": "architect",
+      "kind": "roster",
+      "firstName": "Julian"
+    },
+    {
+      "week": 2,
+      "label": "Mom",
+      "context": "Mom called to ask if I am eating",
+      "entity": "mom",
+      "kind": "family",
+      "firstName": null
+    },
+    {
+      "week": 2,
+      "label": "gym Theo",
+      "context": "gym Theo cancelled nothing this week, shows up when he says he will",
+      "entity": "gym_guy",
+      "kind": "roster",
+      "firstName": "Theo"
+    },
+    {
+      "week": 2,
+      "label": "Priya",
+      "context": "Priya reminded me I said I wanted someone who plans",
+      "entity": "best_friend",
+      "kind": "friend",
+      "firstName": "Priya"
+    },
+    {
+      "week": 2,
+      "label": "the nurse",
+      "context": "the nurse texted after a night shift to apologise for cancelling",
+      "entity": "nurse",
+      "kind": "roster",
+      "firstName": "Marcus"
+    },
+    {
+      "week": 2,
+      "label": "my sister",
+      "context": "my sister is packing boxes; the move is in two weeks",
+      "entity": "sister",
+      "kind": "family",
+      "firstName": null
+    },
+    {
+      "week": 2,
+      "label": "the guy who spots me on deadlifts",
+      "context": "the guy who spots me on deadlifts asked about my work and actually listened",
+      "entity": "gym_guy",
+      "kind": "roster",
+      "firstName": "Theo"
+    },
+    {
+      "week": 2,
+      "label": "Theo",
+      "context": "Theo cancelled nothing this week, shows up when he says he will",
+      "entity": "gym_guy",
+      "kind": "roster",
+      "firstName": "Theo"
+    },
+    {
+      "week": 3,
+      "label": "night-shift Marcus",
+      "context": "night-shift Marcus we had a quiet dinner; he is calm in a way I am not",
+      "entity": "nurse",
+      "kind": "roster",
+      "firstName": "Marcus"
+    },
+    {
+      "week": 3,
+      "label": "my mother",
+      "context": "my mother called to ask if I am eating",
+      "entity": "mom",
+      "kind": "family",
+      "firstName": null
+    },
+    {
+      "week": 3,
+      "label": "the guy who spots me on deadlifts",
+      "context": "the guy who spots me on deadlifts suggested a smoothie after class; we talked for forty minutes",
+      "entity": "gym_guy",
+      "kind": "roster",
+      "firstName": "Theo"
+    },
+    {
+      "week": 3,
+      "label": "Theo",
+      "context": "Theo spotted me on deadlifts again and remembered my sister is moving",
+      "entity": "gym_guy",
+      "kind": "roster",
+      "firstName": "Theo"
+    },
+    {
+      "week": 3,
+      "label": "the guy from the cafe on Fourth",
+      "context": "the guy from the cafe on Fourth was late and did not mention it",
+      "entity": "cafe_guy",
+      "kind": "roster",
+      "firstName": "Devon"
+    },
+    {
+      "week": 3,
+      "label": "my best friend Priya",
+      "context": "my best friend Priya reminded me I said I wanted someone who plans",
+      "entity": "best_friend",
+      "kind": "friend",
+      "firstName": "Priya"
+    },
+    {
+      "week": 3,
+      "label": "the gym guy",
+      "context": "the gym guy suggested a smoothie after class; we talked for forty minutes",
+      "entity": "gym_guy",
+      "kind": "roster",
+      "firstName": "Theo"
+    },
+    {
+      "week": 4,
+      "label": "Mom",
+      "context": "Mom called to ask if I am eating",
+      "entity": "mom",
+      "kind": "family",
+      "firstName": null
+    },
+    {
+      "week": 4,
+      "label": "Julian",
+      "context": "Julian sent a photo of a building and nothing else",
+      "entity": "architect",
+      "kind": "roster",
+      "firstName": "Julian"
+    },
+    {
+      "week": 4,
+      "label": "the ER nurse",
+      "context": "the ER nurse went silent for three days because of back-to-back shifts",
+      "entity": "nurse",
+      "kind": "roster",
+      "firstName": "Marcus"
+    },
+    {
+      "week": 4,
+      "label": "Priya",
+      "context": "Priya reminded me I said I wanted someone who plans",
+      "entity": "best_friend",
+      "kind": "friend",
+      "firstName": "Priya"
+    },
+    {
+      "week": 4,
+      "label": "Theo",
+      "context": "Theo suggested a smoothie after class; we talked for forty minutes",
+      "entity": "gym_guy",
+      "kind": "roster",
+      "firstName": "Theo"
+    },
+    {
+      "week": 4,
+      "label": "my best friend Priya",
+      "context": "my best friend Priya came over and we did the spreadsheet thing",
+      "entity": "best_friend",
+      "kind": "friend",
+      "firstName": "Priya"
+    },
+    {
+      "week": 4,
+      "label": "Priya",
+      "context": "Priya reminded me I said I wanted someone who plans",
+      "entity": "best_friend",
+      "kind": "friend",
+      "firstName": "Priya"
+    },
+    {
+      "week": 5,
+      "label": "museum Julian",
+      "context": "museum Julian sent a photo of a building and nothing else",
+      "entity": "architect",
+      "kind": "roster",
+      "firstName": "Julian"
+    },
+    {
+      "week": 5,
+      "label": "Devon",
+      "context": "Devon made me laugh twice before I had ordered",
+      "entity": "cafe_guy",
+      "kind": "roster",
+      "firstName": "Devon"
+    },
+    {
+      "week": 5,
+      "label": "my mother",
+      "context": "my mother called to ask if I am eating",
+      "entity": "mom",
+      "kind": "family",
+      "firstName": null
+    },
+    {
+      "week": 5,
+      "label": "coffee-shop Devon",
+      "context": "coffee-shop Devon was late and did not mention it",
+      "entity": "cafe_guy",
+      "kind": "roster",
+      "firstName": "Devon"
+    },
+    {
+      "week": 5,
+      "label": "my best friend Priya",
+      "context": "my best friend Priya thinks I am overthinking the nurse",
+      "entity": "best_friend",
+      "kind": "friend",
+      "firstName": "Priya"
+    },
+    {
+      "week": 5,
+      "label": "the architect",
+      "context": "the architect walked me to the train and asked good questions",
+      "entity": "architect",
+      "kind": "roster",
+      "firstName": "Julian"
+    },
+    {
+      "week": 5,
+      "label": "the gym guy",
+      "context": "the gym guy spotted me on deadlifts again and remembered my sister is moving",
+      "entity": "gym_guy",
+      "kind": "roster",
+      "firstName": "Theo"
+    }
+  ]
+}

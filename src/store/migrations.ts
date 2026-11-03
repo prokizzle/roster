@@ -1,0 +1,71 @@
+import type { SqlDriver } from './driver';
+
+/**
+ * The local store's schema (goodparts-82q): the roster, the labels the writer has used for each
+ * person, the weeks extraction has seen, and every mention with how it was linked. Versioned by
+ * `PRAGMA user_version`; a new version appends a step, never edits an old one. Nothing here is
+ * synced anywhere: the wiki locks first names and notes to the phone.
+ */
+export const SCHEMA_VERSION = 1;
+
+export const MIGRATIONS: readonly string[] = [
+  `
+  CREATE TABLE people (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('roster', 'friend', 'family', 'other')),
+    known_as TEXT NOT NULL,
+    nickname TEXT,
+    first_name TEXT,
+    traits TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE aliases (
+    person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    alias TEXT NOT NULL,
+    PRIMARY KEY (person_id, alias)
+  );
+  CREATE TABLE weeks (
+    id TEXT PRIMARY KEY,
+    starts_on TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'extracted', 'failed')),
+    extracted_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE mentions (
+    id TEXT PRIMARY KEY,
+    week_id TEXT NOT NULL REFERENCES weeks(id) ON DELETE CASCADE,
+    person_id TEXT REFERENCES people(id) ON DELETE SET NULL,
+    label TEXT NOT NULL,
+    relationship TEXT NOT NULL DEFAULT '',
+    context TEXT NOT NULL DEFAULT '',
+    valence REAL,
+    link_state TEXT NOT NULL CHECK (link_state IN ('linked', 'ambiguous', 'new')),
+    candidate_ids TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX mentions_week ON mentions(week_id);
+  CREATE INDEX mentions_person ON mentions(person_id);
+  `,
+];
+
+/**
+ * Applies every step past the stored version, in order, each with its version stamp in one
+ * transaction: an open interrupted mid-step leaves the schema and the version as they were, and
+ * the next open retries the step instead of failing on a table that already exists.
+ */
+export async function migrate(driver: SqlDriver, steps: readonly string[] = MIGRATIONS): Promise<void> {
+  await driver.exec('PRAGMA foreign_keys = ON');
+  const [{ user_version }] = await driver.all<{ user_version: number }>('PRAGMA user_version');
+  for (let v = user_version; v < steps.length; v += 1) {
+    await driver.exec('BEGIN');
+    try {
+      await driver.exec(steps[v]);
+      await driver.exec(`PRAGMA user_version = ${v + 1}`);
+      await driver.exec('COMMIT');
+    } catch (error) {
+      await driver.exec('ROLLBACK');
+      throw error;
+    }
+  }
+}

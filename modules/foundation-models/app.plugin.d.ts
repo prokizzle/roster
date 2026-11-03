@@ -12,6 +12,10 @@ declare const withRosterFoundationModels: ConfigPlugin<RosterFoundationModelsPlu
   applyBackgroundTask(infoPlist: Record<string, unknown>): Record<string, unknown>;
   NIGHTLY_TASK_IDENTIFIER: string;
   PCC_ENTITLEMENT: string;
+  /** com.apple.developer.default-data-protection, always written. */
+  DATA_PROTECTION_ENTITLEMENT: string;
+  /** Its value: the protection class every file the app creates gets (goodparts-82q). */
+  DATA_PROTECTION_CLASS: string;
   INFO_PLIST_KEY: string;
   ENV_FLAG: string;
 };

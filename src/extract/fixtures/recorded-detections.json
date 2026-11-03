@@ -1,0 +1,363 @@
+{
+  "$comment": "Recorded on-device Foundation Models outputs, replayed by extract-week.fixture.test.ts. Synthetic entries and names only (GOO-943).",
+  "recordedOn": "2026-11-02",
+  "host": {
+    "os": "macOS 27.0 (Darwin 27.0.0)",
+    "xcode": "27.2",
+    "harness": "spikes/goo1119/harness.swift worker mode, branch spike/goo-1119-roster-on-device @ 290fa773a"
+  },
+  "model": "SystemLanguageModel.default (Apple Foundation Models, on-device, ~3B)",
+  "instructions": "DETECT_PERSONS_SYSTEM (backend/worker/src/stages/detect-persons-prompt.ts, generated copy in ../detect-persons-prompt.ts)",
+  "instructionsSha256": "9fbcd6df6f6f348a3a13dacaa09616bab5997b74119e2874757816bdec4898b6",
+  "temperature": 0.4,
+  "maximumResponseTokens": 2048,
+  "weeks": [
+    {
+      "week": 1,
+      "startsOn": "2026-09-07",
+      "text": "Monday. Theo from the gym spotted me on deadlifts again and remembered my sister is moving. Still reads as listens.\n\nTuesday. My best friend Priya came over and we did the spreadsheet thing.\n\nWednesday. Marcus we had a quiet dinner; he is calm in a way I am not. Still reads as guarded.\n\nThursday. The nurse planned nothing, reacted to my plan. Still reads as calm.\n\nFriday. Gym Theo sent a meme about leg day; he laughs at his own jokes. Still reads as listens.\n\nSaturday. Devon was late and did not mention it. Still reads as late.\n\nSunday. Julian sent a photo of a building and nothing else. Still reads as plans things.\n\nSunday wrap. Standings this week: the architect, then gym guy, then the nurse, then the cafe manager.",
+      "userPrompt": "DETECTED PARTS: none detected\n\nJOURNAL ENTRY:\n\"\"\"\nMonday. Theo from the gym spotted me on deadlifts again and remembered my sister is moving. Still reads as listens.\n\nTuesday. My best friend Priya came over and we did the spreadsheet thing.\n\nWednesday. Marcus we had a quiet dinner; he is calm in a way I am not. Still reads as guarded.\n\nThursday. The nurse planned nothing, reacted to my plan. Still reads as calm.\n\nFriday. Gym Theo sent a meme about leg day; he laughs at his own jokes. Still reads as listens.\n\nSaturday. Devon was late and did not mention it. Still reads as late.\n\nSunday. Julian sent a photo of a building and nothing else. Still reads as plans things.\n\"\"\"",
+      "detection": {
+        "persons": [
+          {
+            "name": "Theo",
+            "kind": "person",
+            "kindConfidence": 0.6,
+            "relationship": "gym acquaintance",
+            "relationshipConfidence": 0.5,
+            "valence": 0,
+            "context": "Theo from the gym spotted me on deadlifts again and remembered my sister is moving. Gym Theo sent a meme about leg day; he laughs at his own jokes.",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          },
+          {
+            "name": "Priya",
+            "kind": "person",
+            "kindConfidence": 0.85,
+            "relationship": "best friend",
+            "relationshipConfidence": 0.8,
+            "valence": 1,
+            "context": "My best friend Priya came over and we did the spreadsheet thing.",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          },
+          {
+            "name": "Marcus",
+            "kind": "person",
+            "kindConfidence": 0.6,
+            "relationship": "dinner companion",
+            "relationshipConfidence": 0.4,
+            "valence": -1,
+            "context": "Wednesday. Marcus we had a quiet dinner; he is calm in a way I am not. Still reads as guarded.",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          },
+          {
+            "name": "Julian",
+            "kind": "person",
+            "kindConfidence": 0.6,
+            "relationship": "sender",
+            "relationshipConfidence": 0.3,
+            "valence": null,
+            "context": "Sunday. Julian sent a photo of a building and nothing else. Still reads as plans things.",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          }
+        ]
+      },
+      "usage": {
+        "seconds": 83.58,
+        "inputTokens": 1108,
+        "outputTokens": 419
+      }
+    },
+    {
+      "week": 2,
+      "startsOn": "2026-09-14",
+      "text": "Monday. Mom called to ask if I am eating.\n\nTuesday. Gym Theo cancelled nothing this week, shows up when he says he will. Still reads as patient.\n\nWednesday. Priya reminded me I said I wanted someone who plans.\n\nThursday. The nurse texted after a night shift to apologise for cancelling. Still reads as guarded.\n\nFriday. My sister is packing boxes; the move is in two weeks.\n\nSaturday. The guy who spots me on deadlifts asked about my work and actually listened. Still reads as listens.\n\nSunday. Theo cancelled nothing this week, shows up when he says he will. Still reads as listens.\n\nSunday wrap. Standings this week: the architect, then the cafe manager, then gym guy, then the nurse.",
+      "userPrompt": "DETECTED PARTS: none detected\n\nJOURNAL ENTRY:\n\"\"\"\nMonday. Mom called to ask if I am eating.\n\nTuesday. Gym Theo cancelled nothing this week, shows up when he says he will. Still reads as patient.\n\nWednesday. Priya reminded me I said I wanted someone who plans.\n\nThursday. The nurse texted after a night shift to apologise for cancelling. Still reads as guarded.\n\nFriday. My sister is packing boxes; the move is in two weeks.\n\nSaturday. The guy who spots me on deadlifts asked about my work and actually listened. Still reads as listens.\n\nSunday. Theo cancelled nothing this week, shows up when he says he will. Still reads as listens.\n\"\"\"",
+      "detection": {
+        "persons": [
+          {
+            "name": "Mom",
+            "kind": "person",
+            "kindConfidence": 0.6,
+            "relationship": "parent",
+            "relationshipConfidence": 0.8,
+            "valence": 0,
+            "context": "Mom called to ask if I am eating.",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          },
+          {
+            "name": "Theo",
+            "kind": "person",
+            "kindConfidence": 0.5,
+            "relationship": "gym buddy",
+            "relationshipConfidence": 0.4,
+            "valence": 0,
+            "context": "Gym Theo cancelled nothing this week, shows up when he says he will. Still reads as patient. Theo cancelled nothing this week, shows up when he says he will. Still reads as listens.",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          },
+          {
+            "name": "Priya",
+            "kind": "person",
+            "kindConfidence": 0.6,
+            "relationship": "reminder person",
+            "relationshipConfidence": 0.7,
+            "valence": 0,
+            "context": "Priya reminded me I said I wanted someone who plans.",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          },
+          {
+            "name": "the nurse",
+            "kind": "person",
+            "kindConfidence": 0.4,
+            "relationship": "healthcare worker",
+            "relationshipConfidence": 0.3,
+            "valence": -1,
+            "context": "The nurse texted after a night shift to apologise for cancelling. Still reads as guarded.",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          },
+          {
+            "name": "my sister",
+            "kind": "person",
+            "kindConfidence": 0.7,
+            "relationship": "family member",
+            "relationshipConfidence": 0.8,
+            "valence": 0,
+            "context": "My sister is packing boxes; the move is in two weeks.",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          }
+        ]
+      },
+      "usage": {
+        "seconds": 30.38,
+        "inputTokens": 1094,
+        "outputTokens": 499
+      }
+    },
+    {
+      "week": 3,
+      "startsOn": "2026-09-21",
+      "text": "Monday. Night-shift Marcus we had a quiet dinner; he is calm in a way I am not. Still reads as thoughtful.\n\nTuesday. My mother called to ask if I am eating.\n\nWednesday. The guy who spots me on deadlifts suggested a smoothie after class; we talked for forty minutes. Still reads as reliable.\n\nThursday. Theo spotted me on deadlifts again and remembered my sister is moving. Still reads as patient.\n\nFriday. The guy from the cafe on Fourth was late and did not mention it. Still reads as flirts with everyone.\n\nSaturday. My best friend Priya reminded me I said I wanted someone who plans.\n\nSunday. The gym guy suggested a smoothie after class; we talked for forty minutes. Still reads as patient.\n\nSunday wrap. Standings this week: the cafe manager, then the nurse, then the architect, then gym guy.",
+      "userPrompt": "DETECTED PARTS: none detected\n\nJOURNAL ENTRY:\n\"\"\"\nMonday. Night-shift Marcus we had a quiet dinner; he is calm in a way I am not. Still reads as thoughtful.\n\nTuesday. My mother called to ask if I am eating.\n\nWednesday. The guy who spots me on deadlifts suggested a smoothie after class; we talked for forty minutes. Still reads as reliable.\n\nThursday. Theo spotted me on deadlifts again and remembered my sister is moving. Still reads as patient.\n\nFriday. The guy from the cafe on Fourth was late and did not mention it. Still reads as flirts with everyone.\n\nSaturday. My best friend Priya reminded me I said I wanted someone who plans.\n\nSunday. The gym guy suggested a smoothie after class; we talked for forty minutes. Still reads as patient.\n\"\"\"",
+      "detection": {
+        "persons": [
+          {
+            "name": "Marcus",
+            "kind": "person",
+            "kindConfidence": 0.4,
+            "relationship": "acquaintance",
+            "relationshipConfidence": 0.7,
+            "valence": 0,
+            "context": "quiet dinner; he is calm in a way I am not",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          },
+          {
+            "name": "my mother",
+            "kind": "person",
+            "kindConfidence": 0.85,
+            "relationship": "parent",
+            "relationshipConfidence": 0.9,
+            "valence": 1,
+            "context": "my mother called to ask if I am eating",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          },
+          {
+            "name": "the guy who spots me on deadlifts",
+            "kind": "person",
+            "kindConfidence": 0.6,
+            "relationship": "",
+            "relationshipConfidence": 0.5,
+            "valence": 1,
+            "context": "suggested a smoothie after class; we talked for forty minutes",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          },
+          {
+            "name": "Theo",
+            "kind": "person",
+            "kindConfidence": 0.85,
+            "relationship": "acquaintance",
+            "relationshipConfidence": 0.9,
+            "valence": 1,
+            "context": "Theo spotted me on deadlifts again and remembered my sister is moving",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          },
+          {
+            "name": "the guy from the cafe on Fourth",
+            "kind": "person",
+            "kindConfidence": 0.5,
+            "relationship": "",
+            "relationshipConfidence": 0.4,
+            "valence": 0,
+            "context": "the guy from the cafe on Fourth was late and did not mention it",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          },
+          {
+            "name": "Priya",
+            "kind": "person",
+            "kindConfidence": 0.85,
+            "relationship": "friend",
+            "relationshipConfidence": 0.9,
+            "valence": 1,
+            "context": "my best friend Priya reminded me I said I wanted someone who plans",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          }
+        ]
+      },
+      "usage": {
+        "seconds": 64.94,
+        "inputTokens": 1120,
+        "outputTokens": 571
+      }
+    },
+    {
+      "week": 4,
+      "startsOn": "2026-09-28",
+      "text": "Monday. Mom called to ask if I am eating.\n\nTuesday. Julian sent a photo of a building and nothing else. Still reads as slow burn.\n\nWednesday. The ER nurse went silent for three days because of back-to-back shifts. Still reads as calm.\n\nThursday. Priya reminded me I said I wanted someone who plans.\n\nFriday. Theo suggested a smoothie after class; we talked for forty minutes. Still reads as goofy.\n\nSaturday. My best friend Priya came over and we did the spreadsheet thing.\n\nSunday. Priya reminded me I said I wanted someone who plans.\n\nSunday wrap. Standings this week: the cafe manager, then the nurse, then the architect, then gym guy.",
+      "userPrompt": "DETECTED PARTS: none detected\n\nJOURNAL ENTRY:\n\"\"\"\nMonday. Mom called to ask if I am eating.\n\nTuesday. Julian sent a photo of a building and nothing else. Still reads as slow burn.\n\nWednesday. The ER nurse went silent for three days because of back-to-back shifts. Still reads as calm.\n\nThursday. Priya reminded me I said I wanted someone who plans.\n\nFriday. Theo suggested a smoothie after class; we talked for forty minutes. Still reads as goofy.\n\nSaturday. My best friend Priya came over and we did the spreadsheet thing.\n\nSunday. Priya reminded me I said I wanted someone who plans.\n\"\"\"",
+      "detection": {
+        "persons": [
+          {
+            "name": "Mom",
+            "kind": "person",
+            "kindConfidence": 0.6,
+            "relationship": "parent",
+            "relationshipConfidence": 0.7,
+            "valence": 0,
+            "context": "Mom called to ask if I am eating.",
+            "triggeredParts": []
+          },
+          {
+            "name": "Julian",
+            "kind": "person",
+            "kindConfidence": 0.5,
+            "relationship": "friend",
+            "relationshipConfidence": 0.4,
+            "valence": null,
+            "context": "Julian sent a photo of a building and nothing else.",
+            "triggeredParts": []
+          },
+          {
+            "name": "ER nurse",
+            "kind": "person",
+            "kindConfidence": 0.4,
+            "relationship": "professional",
+            "relationshipConfidence": 0.3,
+            "valence": null,
+            "context": "The ER nurse went silent for three days because of back-to-back shifts.",
+            "triggeredParts": []
+          },
+          {
+            "name": "Priya",
+            "kind": "person",
+            "kindConfidence": 0.85,
+            "relationship": "friend",
+            "relationshipConfidence": 0.9,
+            "valence": 0,
+            "context": "Priya reminded me I said I wanted someone who plans. (also mentioned again on Sunday)",
+            "triggeredParts": [
+              "inner voices"
+            ]
+          }
+        ]
+      },
+      "usage": {
+        "seconds": 43.23,
+        "inputTokens": 1085,
+        "outputTokens": 369
+      }
+    },
+    {
+      "week": 5,
+      "startsOn": "2026-10-05",
+      "text": "Monday. Museum Julian sent a photo of a building and nothing else. Still reads as plans things.\n\nTuesday. Devon made me laugh twice before I had ordered. Still reads as late.\n\nWednesday. My mother called to ask if I am eating.\n\nThursday. Coffee-shop Devon was late and did not mention it. Still reads as late.\n\nFriday. My best friend Priya thinks I am overthinking the nurse.\n\nSaturday. The architect walked me to the train and asked good questions. Still reads as slow burn.\n\nSunday. The gym guy spotted me on deadlifts again and remembered my sister is moving. Still reads as reliable.\n\nSunday wrap. Standings this week: the cafe manager, then the architect, then gym guy, then the nurse.",
+      "userPrompt": "DETECTED PARTS: none detected\n\nJOURNAL ENTRY:\n\"\"\"\nMonday. Museum Julian sent a photo of a building and nothing else. Still reads as plans things.\n\nTuesday. Devon made me laugh twice before I had ordered. Still reads as late.\n\nWednesday. My mother called to ask if I am eating.\n\nThursday. Coffee-shop Devon was late and did not mention it. Still reads as late.\n\nFriday. My best friend Priya thinks I am overthinking the nurse.\n\nSaturday. The architect walked me to the train and asked good questions. Still reads as slow burn.\n\nSunday. The gym guy spotted me on deadlifts again and remembered my sister is moving. Still reads as reliable.\n\"\"\"",
+      "detection": {
+        "persons": [
+          {
+            "name": "Julian",
+            "kind": "person",
+            "kindConfidence": 0.6,
+            "relationship": "unknown",
+            "relationshipConfidence": 0.3,
+            "valence": null,
+            "context": "Museum Julian sent a photo of a building and nothing else.",
+            "triggeredParts": []
+          },
+          {
+            "name": "Devon",
+            "kind": "person",
+            "kindConfidence": 0.75,
+            "relationship": "unknown",
+            "relationshipConfidence": 0.5,
+            "valence": null,
+            "context": "Devon made me laugh twice before I had ordered. Still reads as late. Coffee-shop Devon was late and did not mention it. Still reads as late.",
+            "triggeredParts": []
+          },
+          {
+            "name": "my mother",
+            "kind": "person",
+            "kindConfidence": 0.85,
+            "relationship": "parent",
+            "relationshipConfidence": 0.8,
+            "valence": 0,
+            "context": "My mother called to ask if I am eating.",
+            "triggeredParts": []
+          },
+          {
+            "name": "Priya",
+            "kind": "person",
+            "kindConfidence": 0.7,
+            "relationship": "friend",
+            "relationshipConfidence": 0.6,
+            "valence": null,
+            "context": "My best friend Priya thinks I am overthinking the nurse.",
+            "triggeredParts": []
+          },
+          {
+            "name": "the gym guy",
+            "kind": "person",
+            "kindConfidence": 0.7,
+            "relationship": "unknown",
+            "relationshipConfidence": 0.5,
+            "valence": null,
+            "context": "The gym guy spotted me on deadlifts again and remembered my sister is moving.",
+            "triggeredParts": []
+          }
+        ]
+      },
+      "usage": {
+        "seconds": 96.39,
+        "inputTokens": 1095,
+        "outputTokens": 467
+      }
+    }
+  ]
+}

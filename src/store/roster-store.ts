@@ -1,0 +1,213 @@
+import type { LinkResult, RosterPerson } from '../extract/link';
+import type { RosterKind } from '../extract/schema';
+import type { SqlDriver } from './driver';
+import { migrate } from './migrations';
+
+/** A roster person as stored: link.ts's view plus their traits. */
+export interface StoredPerson extends RosterPerson {
+  traits: string[];
+}
+
+export interface NewPerson {
+  knownAs: string;
+  kind: RosterKind;
+  nickname: string | null;
+  firstName: string | null;
+  traits: readonly string[];
+  aliases: readonly string[];
+}
+
+export type WeekStatus = 'pending' | 'extracted' | 'failed';
+
+export interface Week {
+  id: string;
+  /** ISO date of the week's first day. */
+  startsOn: string;
+  status: WeekStatus;
+  extractedAt: string | null;
+}
+
+export interface NewMention {
+  label: string;
+  relationship: string;
+  context: string;
+  valence: number | null;
+  link: LinkResult;
+}
+
+export interface Mention extends NewMention {
+  id: string;
+  weekId: string;
+  personId: string | null;
+}
+
+export interface MentionCount {
+  personId: string;
+  mentions: number;
+  weeks: number;
+}
+
+export interface RosterStore {
+  listPeople(): Promise<StoredPerson[]>;
+  addPerson(person: NewPerson): Promise<StoredPerson>;
+  addAlias(personId: string, alias: string): Promise<void>;
+  removePerson(personId: string): Promise<void>;
+  upsertWeek(startsOn: string): Promise<Week>;
+  markWeek(weekId: string, status: WeekStatus): Promise<void>;
+  listWeeks(): Promise<Week[]>;
+  addMentions(weekId: string, mentions: readonly NewMention[]): Promise<void>;
+  mentionsForWeek(weekId: string): Promise<Mention[]>;
+  mentionCounts(): Promise<MentionCount[]>;
+  /** Empties every table. Delete-account calls this, then the driver's file removal. */
+  wipe(): Promise<void>;
+  close(): Promise<void>;
+}
+
+export interface StoreOptions {
+  newId?: () => string;
+  now?: () => string;
+}
+
+/** Fallback id: time plus randomness, enough for one phone's private store. */
+const defaultId = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+interface PersonRow {
+  id: string;
+  kind: RosterKind;
+  known_as: string;
+  nickname: string | null;
+  first_name: string | null;
+  traits: string;
+}
+interface AliasRow {
+  person_id: string;
+  alias: string;
+}
+interface WeekRow {
+  id: string;
+  starts_on: string;
+  status: WeekStatus;
+  extracted_at: string | null;
+}
+interface MentionRow {
+  id: string;
+  week_id: string;
+  person_id: string | null;
+  label: string;
+  relationship: string;
+  context: string;
+  valence: number | null;
+  link_state: LinkResult['kind'];
+  candidate_ids: string;
+}
+
+const parseStrings = (json: string): string[] => {
+  try {
+    const v = JSON.parse(json);
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+};
+
+const linkOf = (row: MentionRow): LinkResult => {
+  if (row.link_state === 'linked' && row.person_id) return { kind: 'linked', personId: row.person_id };
+  if (row.link_state === 'ambiguous') return { kind: 'ambiguous', candidateIds: parseStrings(row.candidate_ids) };
+  return { kind: 'new' };
+};
+
+/** Opens (and migrates) the store over `driver`. */
+export async function openRosterStore(driver: SqlDriver, options: StoreOptions = {}): Promise<RosterStore> {
+  const newId = options.newId ?? defaultId;
+  const now = options.now ?? (() => new Date().toISOString());
+  await migrate(driver);
+
+  const listPeople = async (): Promise<StoredPerson[]> => {
+    const rows = await driver.all<PersonRow>('SELECT id, kind, known_as, nickname, first_name, traits FROM people ORDER BY created_at, rowid');
+    const aliases = await driver.all<AliasRow>('SELECT person_id, alias FROM aliases ORDER BY rowid');
+    return rows.map((r) => ({
+      id: r.id,
+      knownAs: r.known_as,
+      kind: r.kind,
+      nickname: r.nickname,
+      firstName: r.first_name,
+      traits: parseStrings(r.traits),
+      aliases: aliases.filter((a) => a.person_id === r.id).map((a) => a.alias),
+    }));
+  };
+
+  const addAlias = async (personId: string, alias: string): Promise<void> => {
+    await driver.run('INSERT OR IGNORE INTO aliases (person_id, alias) VALUES (?, ?)', [personId, alias]);
+  };
+
+  return {
+    listPeople,
+    async addPerson(person) {
+      const id = newId();
+      const stamp = now();
+      await driver.run(
+        'INSERT INTO people (id, kind, known_as, nickname, first_name, traits, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, person.kind, person.knownAs, person.nickname, person.firstName, JSON.stringify(person.traits), stamp, stamp],
+      );
+      for (const alias of person.aliases) await addAlias(id, alias);
+      return { id, knownAs: person.knownAs, kind: person.kind, nickname: person.nickname, firstName: person.firstName, traits: [...person.traits], aliases: [...person.aliases] };
+    },
+    addAlias,
+    async removePerson(personId) {
+      await driver.run('DELETE FROM people WHERE id = ?', [personId]);
+    },
+    async upsertWeek(startsOn) {
+      const existing = await driver.all<WeekRow>('SELECT id, starts_on, status, extracted_at FROM weeks WHERE starts_on = ?', [startsOn]);
+      if (existing.length > 0) {
+        const w = existing[0];
+        return { id: w.id, startsOn: w.starts_on, status: w.status, extractedAt: w.extracted_at };
+      }
+      const id = newId();
+      await driver.run('INSERT INTO weeks (id, starts_on, status, extracted_at, created_at) VALUES (?, ?, ?, NULL, ?)', [id, startsOn, 'pending', now()]);
+      return { id, startsOn, status: 'pending', extractedAt: null };
+    },
+    async markWeek(weekId, status) {
+      await driver.run('UPDATE weeks SET status = ?, extracted_at = ? WHERE id = ?', [status, status === 'extracted' ? now() : null, weekId]);
+    },
+    async listWeeks() {
+      const rows = await driver.all<WeekRow>('SELECT id, starts_on, status, extracted_at FROM weeks ORDER BY starts_on');
+      return rows.map((w) => ({ id: w.id, startsOn: w.starts_on, status: w.status, extractedAt: w.extracted_at }));
+    },
+    async addMentions(weekId, mentions) {
+      const stamp = now();
+      for (const m of mentions) {
+        const personId = m.link.kind === 'linked' ? m.link.personId : null;
+        const candidates = m.link.kind === 'ambiguous' ? m.link.candidateIds : [];
+        await driver.run(
+          'INSERT INTO mentions (id, week_id, person_id, label, relationship, context, valence, link_state, candidate_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [newId(), weekId, personId, m.label, m.relationship, m.context, m.valence, m.link.kind, JSON.stringify(candidates), stamp],
+        );
+      }
+    },
+    async mentionsForWeek(weekId) {
+      const rows = await driver.all<MentionRow>(
+        'SELECT id, week_id, person_id, label, relationship, context, valence, link_state, candidate_ids FROM mentions WHERE week_id = ? ORDER BY rowid',
+        [weekId],
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        weekId: r.week_id,
+        personId: r.person_id,
+        label: r.label,
+        relationship: r.relationship,
+        context: r.context,
+        valence: r.valence,
+        link: linkOf(r),
+      }));
+    },
+    async mentionCounts() {
+      return driver.all<MentionCount>(
+        'SELECT person_id AS personId, COUNT(*) AS mentions, COUNT(DISTINCT week_id) AS weeks FROM mentions WHERE person_id IS NOT NULL GROUP BY person_id ORDER BY mentions DESC, personId',
+      );
+    },
+    async wipe() {
+      await driver.exec('DELETE FROM mentions; DELETE FROM aliases; DELETE FROM weeks; DELETE FROM people;');
+    },
+    close: () => driver.close(),
+  };
+}

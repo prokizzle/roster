@@ -1,7 +1,7 @@
 {
   "platforms": ["apple"],
   "apple": {
-    "modules": ["RosterFoundationModelsModule", "RosterNightlyTaskModule"],
+    "modules": ["RosterFoundationModelsModule", "RosterNightlyTaskModule", "RosterLocalStoreModule"],
     "appDelegateSubscribers": ["RosterNightlyTaskAppDelegateSubscriber"]
   }
 }

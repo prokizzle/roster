@@ -48,7 +48,18 @@ shared Supabase uid cannot reach RevenueCat; a test enforces it. `useEpisodesEnt
 locked until CustomerInfo says the entitlement is active. The public key is EAS env
 `EXPO_PUBLIC_RC_IOS_KEY`. Products wait for App Store Connect (Paid Applications Schedule).
 
+## Extraction and the local store (goodparts-82q)
+`src/extract/` turns one week of notes into mentions and new people on the phone: detection with
+the worker's `DETECT_PERSONS_SYSTEM` (generated copy `detect-persons-prompt.ts`, do not edit),
+string-rule linking (`link.ts`), one resolution call per open mention and one enrichment call per
+week. `src/store/` is the SQLite store (roster, aliases, weeks, mentions) behind a `SqlDriver`;
+`local-store.ts` opens it on the phone under data protection and backup exclusion, and
+`wipeLocalStore()` is the delete-account hook. Nothing in either folder may import a network or
+analytics client (`no-network.test.ts`). `extract-week.fixture.test.ts` replays recorded on-device
+outputs for five synthetic weeks; decision 004 records what was measured and what is stubbed.
+
 ## What is not here yet
 - Supabase client, anonymous sign-in and bind-session: goodparts-tqm.
+- A notes source and the nightly wiring that calls `extractWeek` on it.
 - Biome does not lint `modules/*/src` yet; the root `biome.json` covers `apps/roster/src` only.
 - The App Store Connect record and the `submit` block in `eas.json`: Nick.

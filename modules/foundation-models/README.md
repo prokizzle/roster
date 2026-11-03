@@ -95,3 +95,21 @@ To exercise the task on a debug build, pause in the debugger after `scheduleNigh
 ## Not here
 
 Streaming, tool calling and transcripts are not exposed; add them when a caller needs them.
+
+## Local store protection (goodparts-82q)
+
+`RosterLocalStoreModule` (`ios/RosterLocalStoreModule.swift`, logic in `ios/Core/DirectoryProtection.swift`)
+exports one constant and one function:
+
+```ts
+import { protectionClass, protectDirectory } from '../../modules/foundation-models/src';
+
+protectionClass();                          // 'NSFileProtectionCompleteUntilFirstUserAuthentication'
+await protectDirectory(path);               // creates it, excludes it from backup, stamps the class
+// -> { excludedFromBackup: boolean, protection: string | null }
+```
+
+`src/store/local-store.ts` calls it on the SQLite directory before opening the database and
+refuses to open when `excludedFromBackup` comes back false. The config plugin always writes
+`com.apple.developer.default-data-protection` with the same class, from one constant each side;
+`plugin.test.ts` greps the Swift to keep them equal. Decision 004 has the reasoning.

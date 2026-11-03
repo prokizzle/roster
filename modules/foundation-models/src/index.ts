@@ -42,3 +42,4 @@ export async function respond<T = unknown>(request: RespondRequest): Promise<Res
 }
 
 export * from './nightly';
+export * from './local-store';

@@ -23,6 +23,14 @@ const INFO_PLIST_KEY = 'RosterPrivateCloudComputeEntitled';
 const ENV_FLAG = 'ROSTER_PCC_ENTITLEMENT';
 /** Mirrors `nightlyTaskIdentifier` in ios/Core/NightlyTaskLog.swift; plugin.test.ts pins them together. */
 const NIGHTLY_TASK_IDENTIFIER = 'com.feelingmindful.roster.nightly';
+
+// The local store's data-protection class (goodparts-82q; coordinator decision 2026-11-02): files are
+// encrypted at rest and unreadable before the first unlock after boot, yet readable while the
+// phone is locked, which the nightly task needs. One constant, so tightening it to
+// NSFileProtectionComplete is a one-line change (extraction would then run on app open only).
+// ios/Core/DirectoryProtection.swift mirrors the value; plugin.test.ts holds them together.
+const DATA_PROTECTION_ENTITLEMENT = 'com.apple.developer.default-data-protection';
+const DATA_PROTECTION_CLASS = 'NSFileProtectionCompleteUntilFirstUserAuthentication';
 const PROCESSING_MODE = 'processing';
 
 /** Pure: whether this build claims the entitlement. The option wins; else the env flag; else off. */
@@ -31,9 +39,9 @@ function isPrivateCloudComputeEnabled(options, env) {
   return (env || {})[ENV_FLAG] === '1';
 }
 
-/** Pure: the entitlements with the PCC key present only when enabled. */
+/** Pure: the entitlements with the PCC key present only when enabled, and data protection always. */
 function applyEntitlements(entitlements, enabled) {
-  const out = { ...entitlements };
+  const out = { ...entitlements, [DATA_PROTECTION_ENTITLEMENT]: DATA_PROTECTION_CLASS };
   if (enabled) out[PCC_ENTITLEMENT] = true;
   else delete out[PCC_ENTITLEMENT];
   return out;
@@ -79,5 +87,7 @@ module.exports.applyInfoPlist = applyInfoPlist;
 module.exports.applyBackgroundTask = applyBackgroundTask;
 module.exports.NIGHTLY_TASK_IDENTIFIER = NIGHTLY_TASK_IDENTIFIER;
 module.exports.PCC_ENTITLEMENT = PCC_ENTITLEMENT;
+module.exports.DATA_PROTECTION_ENTITLEMENT = DATA_PROTECTION_ENTITLEMENT;
+module.exports.DATA_PROTECTION_CLASS = DATA_PROTECTION_CLASS;
 module.exports.INFO_PLIST_KEY = INFO_PLIST_KEY;
 module.exports.ENV_FLAG = ENV_FLAG;
