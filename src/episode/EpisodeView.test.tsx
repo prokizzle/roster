@@ -14,7 +14,7 @@ describe('EpisodeView', () => {
 
   it('shows the episode text and shares it as plain text', () => {
     const onShare = vi.fn();
-    render(<EpisodeView state={{ status: 'ready', episode, source: 'written' }} onRetry={() => {}} onShare={onShare} />);
+    render(<EpisodeView state={{ status: 'ready', episode, source: 'written', fellBack: null }} onRetry={() => {}} onShare={onShare} />);
     expect(screen.getByText('Spotter Season')).toBeInTheDocument();
     expect(screen.getByText(/1\. Deadlift Spotter, moved up/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Share this week' }));
@@ -23,11 +23,42 @@ describe('EpisodeView', () => {
 
   it('offers a retry on failure and says what to do when there is no week yet', () => {
     const onRetry = vi.fn();
-    render(<EpisodeView state={{ status: 'failed', message: 'model gone' }} onRetry={onRetry} onShare={() => {}} />);
+    render(<EpisodeView state={{ status: 'failed', message: 'model gone', errorName: 'Error' }} onRetry={onRetry} onShare={() => {}} />);
     expect(screen.getByText('model gone')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalled();
     render(<EpisodeView state={{ status: 'empty' }} onRetry={() => {}} onShare={() => {}} />);
     expect(screen.getByText(/No week to recap yet/)).toBeInTheDocument();
+  });
+
+  it('offers "Write a sample week" only when a handler is given, in the empty, ready and failed states', () => {
+    const { unmount } = render(<EpisodeView state={{ status: 'empty' }} onRetry={() => {}} onShare={() => {}} />);
+    expect(screen.queryByRole('button', { name: 'Write a sample week' })).toBeNull();
+    unmount();
+    const onWriteSample = vi.fn();
+    for (const state of [
+      { status: 'empty' } as const,
+      { status: 'ready', episode, source: 'written', fellBack: null } as const,
+      { status: 'failed', message: 'model gone', errorName: 'Error' } as const,
+    ]) {
+      const r = render(<EpisodeView state={state} onRetry={() => {}} onShare={() => {}} onWriteSample={onWriteSample} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Write a sample week' }));
+      r.unmount();
+    }
+    expect(onWriteSample).toHaveBeenCalledTimes(3);
+  });
+
+  it('shows the path, the fallback and the typed error only with diagnostics on', () => {
+    const ready = { status: 'ready', episode, source: 'written', fellBack: 'PCC timed out' } as const;
+    const quiet = render(<EpisodeView state={ready} onRetry={() => {}} onShare={() => {}} />);
+    expect(screen.queryByText(/Written on/)).toBeNull();
+    quiet.unmount();
+    const loud = render(<EpisodeView state={ready} onRetry={() => {}} onShare={() => {}} diagnostics />);
+    expect(screen.getByText('Written on your phone · fell back from Private Cloud Compute: PCC timed out · source: written')).toBeInTheDocument();
+    loud.unmount();
+    render(<EpisodeView state={{ status: 'ready', episode: { ...episode, path: 'privateCloudCompute' }, source: 'written', fellBack: null }} onRetry={() => {}} onShare={() => {}} diagnostics />);
+    expect(screen.getByText('Written on Private Cloud Compute · no fallback · source: written')).toBeInTheDocument();
+    render(<EpisodeView state={{ status: 'failed', message: 'quota reached', errorName: 'QuotaError' }} onRetry={() => {}} onShare={() => {}} diagnostics />);
+    expect(screen.getByText('QuotaError: quota reached')).toBeInTheDocument();
   });
 });

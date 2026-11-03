@@ -41,7 +41,8 @@
       },
       "env": {
         "ROSTER_PCC_ENTITLEMENT": "1",
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_ROSTER_SAMPLE_WEEK": "1"
       },
       "channel": "testflight"
     },

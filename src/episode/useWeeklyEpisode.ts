@@ -8,6 +8,8 @@ export type WeeklyEpisodeRunner = (store: RosterStore, weekStartsOn: string, onP
 export interface UseWeeklyEpisodeOptions {
   openStore(): Promise<RosterStore>;
   run: WeeklyEpisodeRunner;
+  /** TestFlight only: seeds the synthetic sample week before a run and names it (sample-week.ts). */
+  seedSample?(store: RosterStore): Promise<{ weekStartsOn: string }>;
 }
 
 /** The newest week extraction has finished, by date, or null before the first one. */
@@ -21,23 +23,29 @@ const isEmptyWeek = (error: unknown): boolean => error instanceof EmptyCastError
 
 /**
  * Runs the latest week's episode on mount and on `retry`. A run that finishes after unmount, or
- * after a newer run started, changes nothing.
+ * after a newer run started, changes nothing. Runs are serialized: a tap while one is writing
+ * waits for it, keeping that run's progress on screen, so two runs never seed or write the store
+ * at once.
  */
-export function useWeeklyEpisode(options: UseWeeklyEpisodeOptions): { state: EpisodeState; retry(): void } {
+export function useWeeklyEpisode(options: UseWeeklyEpisodeOptions): { state: EpisodeState; retry(): void; writeSample?: () => void } {
   const [state, dispatch] = useReducer(reduceEpisodeState, INITIAL_EPISODE_STATE);
   const latest = useRef(options);
   latest.current = options;
   const runId = useRef(0);
+  const inFlight = useRef<Promise<void>>(Promise.resolve());
 
-  const start = useCallback(() => {
+  const begin = useCallback((seed: boolean) => {
     runId.current += 1;
     const mine = runId.current;
     const live = () => mine === runId.current;
-    dispatch({ type: 'start' });
-    (async () => {
-      const { openStore, run } = latest.current;
+    const previous = inFlight.current;
+    const work = (async () => {
+      await previous.catch(() => undefined);
+      if (!live()) return;
+      dispatch({ type: 'start' });
+      const { openStore, run, seedSample } = latest.current;
       const store = await openStore();
-      const weekStartsOn = await latestWeekStartsOn(store);
+      const weekStartsOn = seed && seedSample ? (await seedSample(store)).weekStartsOn : await latestWeekStartsOn(store);
       if (!live()) return;
       if (weekStartsOn === null) {
         dispatch({ type: 'noWeek' });
@@ -46,12 +54,18 @@ export function useWeeklyEpisode(options: UseWeeklyEpisodeOptions): { state: Epi
       const result = await run(store, weekStartsOn, (phase) => {
         if (live()) dispatch({ type: 'progress', phase });
       });
-      if (live()) dispatch({ type: 'ready', episode: result.episode, source: result.source });
-    })().catch((error: unknown) => {
+      if (live()) dispatch({ type: 'ready', episode: result.episode, source: result.source, fellBack: result.fellBack ?? null });
+    })();
+    inFlight.current = work;
+    work.catch((error: unknown) => {
       if (!live()) return;
       dispatch(isEmptyWeek(error) ? { type: 'noWeek' } : { type: 'failed', error });
     });
   }, []);
+  const start = useCallback(() => begin(false), [begin]);
+  const seedAndRun = useCallback(() => begin(true), [begin]);
+  /** Present only with a seeder, so no caller can seed by accident. */
+  const writeSample = options.seedSample ? seedAndRun : undefined;
 
   useEffect(() => {
     start();
@@ -60,5 +74,5 @@ export function useWeeklyEpisode(options: UseWeeklyEpisodeOptions): { state: Epi
     };
   }, [start]);
 
-  return { state, retry: start };
+  return { state, retry: start, writeSample };
 }

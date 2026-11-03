@@ -56,6 +56,13 @@ store. Confirm a signed build with
 `codesign -d --entitlements :- Payload/Roster.app 2>&1 | grep -A1 private-cloud-compute` (the
 `-d` summary goes to stderr, the entitlements to stdout; merge them).
 
+Codesign proves the entitlement is in the binary, not that `respond()` reaches PCC on a phone. For
+that, the `testflight` profile also sets `EXPO_PUBLIC_ROSTER_SAMPLE_WEEK=1`
+(`src/config/sample-week.ts`): the episode screen then shows "Write a sample week", which seeds a
+synthetic roster (`src/episode/sample-week.ts`) and runs the real episode path, and a diagnostics
+line under the episode names the path that wrote it, any PCC fallback reason and, on failure, the
+typed error. Production and preview bundles never set the flag and render neither.
+
 ## Tests
 
 ```bash

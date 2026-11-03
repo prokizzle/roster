@@ -34,7 +34,36 @@ describe('useWeeklyEpisode', () => {
     const { result } = renderHook(() => useWeeklyEpisode({ openStore: async () => fakeStore(['2026-09-07', '2026-09-14']), run }));
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
     expect(seen).toEqual(['2026-09-14']);
-    expect(result.current.state).toEqual({ status: 'ready', episode, source: 'written' });
+    expect(result.current.state).toEqual({ status: 'ready', episode, source: 'written', fellBack: null });
+  });
+
+  it('writeSample seeds first, then runs the real path and reports it', async () => {
+    const order: string[] = [];
+    const run: WeeklyEpisodeRunner = async (_store, weekStartsOn) => {
+      order.push(`run:${weekStartsOn}`);
+      return { episode: { ...episode, path: 'privateCloudCompute' }, source: 'written', path: 'privateCloudCompute', fellBack: null };
+    };
+    const weeks: string[] = [];
+    const store = fakeStore(weeks) as RosterStore & { listWeeks(): Promise<unknown[]> };
+    let listed = 0;
+    const listing = store.listWeeks;
+    store.listWeeks = () => {
+      listed += 1;
+      return listing();
+    };
+    const seedSample = async () => {
+      order.push('seed');
+      return { weekStartsOn: '2026-11-09' };
+    };
+    const { result } = renderHook(() => useWeeklyEpisode({ openStore: async () => store, run, seedSample }));
+    await waitFor(() => expect(result.current.state.status).toBe('empty'));
+    expect(result.current.writeSample).toBeTypeOf('function');
+    const listedBefore = listed;
+    act(() => result.current.writeSample?.());
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    expect(order).toEqual(['seed', 'run:2026-11-09']);
+    expect(listed).toBe(listedBefore);
+    expect(result.current.state).toMatchObject({ episode: { path: 'privateCloudCompute' }, fellBack: null });
   });
 
   it('is empty when the store has no week, and failed with the message when the run throws; retry starts again', async () => {
@@ -50,9 +79,43 @@ describe('useWeeklyEpisode', () => {
       return { episode, source: 'stored' };
     };
     const { result } = renderHook(() => useWeeklyEpisode({ openStore: async () => fakeStore(['2026-09-14']), run }));
-    await waitFor(() => expect(result.current.state).toEqual({ status: 'failed', message: 'model gone' }));
+    await waitFor(() => expect(result.current.state).toEqual({ status: 'failed', message: 'model gone', errorName: 'Error' }));
     act(() => result.current.retry());
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
     expect(attempts).toBe(2);
+  });
+
+  it('a tap during an in-flight run waits for it, so two runs never write at once', async () => {
+    const order: string[] = [];
+    let release: () => void = () => {};
+    const run: WeeklyEpisodeRunner = async (_store, weekStartsOn, onProgress) => {
+      order.push(`start:${weekStartsOn}`);
+      if (weekStartsOn === '2026-11-02') {
+        onProgress('writing:onDevice');
+        await new Promise<void>((r) => (release = r));
+      }
+      order.push(`end:${weekStartsOn}`);
+      return { episode, source: 'written' };
+    };
+    const seedSample = async () => {
+      order.push('seed');
+      return { weekStartsOn: '2026-11-09' };
+    };
+    const { result } = renderHook(() => useWeeklyEpisode({ openStore: async () => fakeStore(['2026-11-02']), run, seedSample }));
+    await waitFor(() => expect(order).toEqual(['start:2026-11-02']));
+    act(() => result.current.writeSample?.());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(order).toEqual(['start:2026-11-02']);
+    expect(result.current.state).toEqual({ status: 'working', phase: 'writing:onDevice' });
+    release();
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    expect(order).toEqual(['start:2026-11-02', 'end:2026-11-02', 'seed', 'start:2026-11-09', 'end:2026-11-09']);
+  });
+
+  it('has no writeSample without a seeder, so nothing can seed by accident', async () => {
+    const run: WeeklyEpisodeRunner = async () => ({ episode, source: 'written' });
+    const { result } = renderHook(() => useWeeklyEpisode({ openStore: async () => fakeStore([]), run }));
+    await waitFor(() => expect(result.current.state.status).toBe('empty'));
+    expect(result.current.writeSample).toBeUndefined();
   });
 });

@@ -1,14 +1,33 @@
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { type EpisodeState, progressLabel } from './episode-state';
+import { diagnosticsLine, type EpisodeState, progressLabel } from './episode-state';
 
 export interface EpisodeViewProps {
   state: EpisodeState;
   onRetry(): void;
   onShare(text: string): void;
+  /** TestFlight only (sample-week.ts): when given, a "Write a sample week" button is rendered. */
+  onWriteSample?(): void;
+  /** TestFlight only: show which model path ran, the fallback reason and the typed error. */
+  diagnostics?: boolean;
+}
+
+function SampleButton({ onPress }: { onPress?: () => void }) {
+  if (!onPress) return null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Write a sample week" onPress={onPress} style={[styles.button, styles.sampleButton]}>
+      <Text style={styles.buttonLabel}>Write a sample week</Text>
+    </Pressable>
+  );
+}
+
+function Diagnostics({ state, show }: { state: EpisodeState; show?: boolean }) {
+  if (!show) return null;
+  const line = diagnosticsLine(state);
+  return line === null ? null : <Text style={styles.diagnostics}>{line}</Text>;
 }
 
 /** Presentational: one week's episode, the progress while it is written, or why it is not here. */
-export function EpisodeView({ state, onRetry, onShare }: EpisodeViewProps) {
+export function EpisodeView({ state, onRetry, onShare, onWriteSample, diagnostics }: EpisodeViewProps) {
   if (state.status === 'idle' || state.status === 'working') {
     const label = state.status === 'working' ? progressLabel(state.phase) : 'Opening your roster';
     return (
@@ -22,6 +41,7 @@ export function EpisodeView({ state, onRetry, onShare }: EpisodeViewProps) {
     return (
       <View style={styles.center}>
         <Text style={styles.body}>No week to recap yet. Your first episode arrives after your first week of notes.</Text>
+        <SampleButton onPress={onWriteSample} />
       </View>
     );
   }
@@ -29,9 +49,11 @@ export function EpisodeView({ state, onRetry, onShare }: EpisodeViewProps) {
     return (
       <View style={styles.center}>
         <Text style={styles.body}>{state.message}</Text>
+        <Diagnostics state={state} show={diagnostics} />
         <Pressable accessibilityRole="button" accessibilityLabel="Try again" onPress={onRetry} style={styles.button}>
           <Text style={styles.buttonLabel}>Try again</Text>
         </Pressable>
+        <SampleButton onPress={onWriteSample} />
       </View>
     );
   }
@@ -44,6 +66,8 @@ export function EpisodeView({ state, onRetry, onShare }: EpisodeViewProps) {
       <Pressable accessibilityRole="button" accessibilityLabel="Share this week" onPress={() => onShare(episode.text)} style={styles.button}>
         <Text style={styles.buttonLabel}>Share this week</Text>
       </Pressable>
+      <Diagnostics state={state} show={diagnostics} />
+      <SampleButton onPress={onWriteSample} />
     </ScrollView>
   );
 }
@@ -58,4 +82,6 @@ const styles = StyleSheet.create({
   body: { fontSize: 17, lineHeight: 26, color: colors.ink },
   button: { alignSelf: 'flex-start', backgroundColor: colors.accent, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 10 },
   buttonLabel: { color: colors.paper, fontSize: 16, fontWeight: '600' },
+  sampleButton: { backgroundColor: colors.ink },
+  diagnostics: { fontSize: 13, lineHeight: 18, color: colors.ink, opacity: 0.7, fontVariant: ['tabular-nums'] },
 });
