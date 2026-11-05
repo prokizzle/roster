@@ -51,8 +51,8 @@ locked until CustomerInfo says the entitlement is active. The public key is EAS 
 
 ## Extraction and the local store (goodparts-82q)
 `src/extract/` turns one week of notes into mentions and new people on the phone: detection with
-the worker's `DETECT_PERSONS_SYSTEM` (generated copy `detect-persons-prompt.ts`, do not edit),
-string-rule linking (`link.ts`), one resolution call per open mention and one enrichment call per
+`DETECT_PERSONS_SYSTEM` (`detect-persons-prompt.ts`, owned by this app since goodparts-32nm;
+rewording it needs a new detection recording), string-rule linking (`link.ts`), one resolution call per open mention and one enrichment call per
 week. `src/store/` is the SQLite store (roster, aliases, weeks, mentions) behind a `SqlDriver`;
 `local-store.ts` opens it on the phone under data protection and backup exclusion, and
 `wipeLocalStore()` is the delete-account hook. Nothing in either folder may import a network or

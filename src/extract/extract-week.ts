@@ -23,7 +23,7 @@ import {
 
 /**
  * One week of notes through the on-device pipeline (goodparts-82q): detect people with the
- * worker's prompt, link each mention to the roster by the string rules, ask the model with the
+ * Roster's DETECT_PERSONS_SYSTEM, link each mention to the roster by the string rules, ask the model with the
  * roster in the prompt only for what those rules leave open, and describe the people who are
  * new in one more call. Pure over `deps.respond`: no store, no network, nothing leaves the
  * caller's hands. persistWeekExtraction (below) writes the result.

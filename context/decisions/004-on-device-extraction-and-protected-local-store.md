@@ -31,8 +31,9 @@ temperature 0.4:
 
 - Putting the roster into the detection prompt as KNOWN SUBJECTS made the model reuse known names
   and drop new people (4/5, 3/5 of a week's people; 2/5 at temperature 0). Detection therefore runs
-  with no roster, the worker's `DETECT_PERSONS_SYSTEM` verbatim (generated copy, so the two apps'
-  notion of a "person" cannot drift), standings line stripped, and found 23 of 25 gold people
+  with no roster and the Roster's `DETECT_PERSONS_SYSTEM` (`src/extract/detect-persons-prompt.ts`;
+  first copied from the worker's prompt, its own authority since goodparts-32nm), standings line
+  stripped, and found 23 of 25 gold people
   across five synthetic weeks (92%).
 - Linking is string rules first: exact match on a stored name, nickname, first name or alias;
   then token overlap after kin folding (mom, mother, mum are one token) and plural stemming,

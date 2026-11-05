@@ -7,7 +7,7 @@
     "harness": "spikes/goo1119/harness.swift worker mode, branch spike/goo-1119-roster-on-device @ 290fa773a"
   },
   "model": "SystemLanguageModel.default (Apple Foundation Models, on-device, ~3B)",
-  "instructions": "DETECT_PERSONS_SYSTEM (backend/worker/src/stages/detect-persons-prompt.ts, generated copy in ../detect-persons-prompt.ts)",
+  "instructions": "DETECT_PERSONS_SYSTEM (../detect-persons-prompt.ts, the Roster's own copy since goodparts-32nm; recorded from the worker's prompt)",
   "instructionsSha256": "9fbcd6df6f6f348a3a13dacaa09616bab5997b74119e2874757816bdec4898b6",
   "temperature": 0.4,
   "maximumResponseTokens": 2048,

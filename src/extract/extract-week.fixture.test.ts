@@ -99,7 +99,7 @@ async function seedStore(store: RosterStore): Promise<Map<string, string>> {
 
 describe('five recorded weeks through extractWeek and the store', () => {
   it('replays against the instructions the recording answered, by hash', () => {
-    // The generated copy can be regenerated with the fixture untouched; the hash catches that.
+    // The prompt can be reworded with the fixture untouched; the hash catches that.
     expect(createHash('sha256').update(DETECT_PERSONS_SYSTEM).digest('hex')).toBe(recorded.instructionsSha256);
   });
 
