@@ -29,8 +29,8 @@ path B (no backend) at about 55.
 ## Decision
 
 - **No backend for v1.** The Roster makes no Supabase call, never imports
-  `@supabase/supabase-js` (the package stays in `package.json` only for the pin check until
-  goodparts-cdd9 removes it, before the first store build), and has no sign-in, account or
+  `@supabase/supabase-js` (removed from the app in goodparts-cdd9; `src/config/no-backend.test.ts`
+  keeps every `@supabase/*` package out), and has no sign-in, account or
   server-side consent. Everything the person writes stays on the
   phone, except what Private Cloud Compute processes for the episode (039).
 - **Notes are typed, or dictated with the system keyboard.** No voice recording, no microphone

@@ -87,8 +87,8 @@ Never add a replay, trace or profile sample rate: the SDK starts the feature for
 included.
 
 ## What is not here yet
-- No Supabase client, by design (decision 007). `@supabase/supabase-js` is still in
-  `package.json` for the pin check until goodparts-cdd9 removes it; never import it.
+- No Supabase client, by design (decision 007). `@supabase/supabase-js` left the app in
+  goodparts-cdd9; `src/config/no-backend.test.ts` fails if any `@supabase/*` package returns.
 - The Notes, Roster and Settings screens (goodparts-4h8f, goodparts-xc4g, goodparts-5uod); their
   tabs show `PlaceholderScreen` until then.
 - The nightly wiring that calls `extractWeek` on saved notes (goodparts-vj8u).
