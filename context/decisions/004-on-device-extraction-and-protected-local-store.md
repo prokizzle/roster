@@ -42,7 +42,26 @@ temperature 0.4:
   optional embedding tie-break seam, then to one small resolution call that shows the roster for
   that mention only. Embeddings are a tie-break, never the first rule. Only the labels the writer
   used become aliases; a detected relationship word is a classification, not a name.
+- A week's new people are folded among themselves before they are returned (goodparts-tws,
+  `src/extract/new-people.ts`), because the stored roster cannot see them: on a cold start "Mom"
+  and "my mother" are one new person with both labels as aliases. The rule is stricter than
+  linking to the roster: two labels meet only on the same content words after kin folding, anchored by a
+  shared name or a kin title ("the gym guy" is not "the gym girl"), or on
+  a shared name where one label's words contain the other's ("Marcus" and "Marcus the ER nurse").
+  A shared descriptor alone never folds, nor does a possessive ("Priya's sister" is not Priya;
+  a label with a possessive folds only on the same words in the same order), nor a kin title
+  ("Mother-in-law" is not Mom), nor labels whose initials or guy/girl differ ("Aunt J" is not
+  "Aunt M"). Every guard errs toward a split, never a merge: a mislink corrupts the roster. A
+  label joins a person only when it fits every label that person already has, so a bare "Sam"
+  cannot bridge "Sam from work" and "Sam from the gym"; and a label that fits two of the week's
+  new people starts another rather than guessing.
 - Enrichment (kind, first name, nicknames, traits) is one call per week for the new people only.
+  Its answers are matched to the NEW PEOPLE seeds, not by exact label: first an exact label, then
+  a label that names one seed only by the folding rule ("Marcus (nurse)" for "Marcus"; a label that
+  names two seeds stays open even when one has its answer), then line
+  order when the model answered once per seed and the answer shares no name with any seed's
+  labels. An unmatched seed
+  keeps kind `other` and no nickname.
   Traits may not copy a ranking or standings sentence; the parser drops any that is a substring of
   one.
 

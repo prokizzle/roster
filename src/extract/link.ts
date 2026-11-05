@@ -62,6 +62,9 @@ const KIN: Record<string, string> = {
   grandpa: 'grandpa', grandfather: 'grandpa',
 };
 
+/** The folded kin tokens: titles, not names, even when capitalised ("Mother-in-law"). */
+export const KIN_TOKENS: ReadonlySet<string> = new Set(Object.values(KIN));
+
 /** A plain plural folds onto its singular ("deadlifts" meets "deadlift"); nothing cleverer. */
 const stem = (word: string): string => (word.length > 3 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word);
 

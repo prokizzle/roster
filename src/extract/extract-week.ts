@@ -1,7 +1,8 @@
 import type { RespondRequest, RespondResult } from '../../modules/foundation-models/src/types';
 import type { NewPerson } from '../store/roster-store';
 import { DETECT_PERSONS_SYSTEM } from './detect-persons-prompt';
-import { canonical, linkMention, type LinkResult, type RosterPerson, type TieBreak } from './link';
+import { linkMention, type LinkResult, type RosterPerson, type TieBreak } from './link';
+import { foldIntoNewPeople, matchEnrichment, type ProvisionalPerson } from './new-people';
 import {
   buildDetectionUser,
   buildEnrichmentUser,
@@ -103,43 +104,47 @@ export async function extractWeek(text: string, roster: readonly RosterPerson[],
   };
 
   const mentions: ExtractedMention[] = [];
-  const newKeys: string[] = [];
+  // This week's new people, folded among themselves (goodparts-tws): the stored roster cannot see
+  // them, so "Mom" and "my mother" on a cold start would otherwise be two people. Each keeps the
+  // first mention as its seed, which is the NEW PEOPLE line the enrichment call is asked about.
+  let provisional: ProvisionalPerson[] = [];
   const newSeeds: DetectedMention[] = [];
   for (const m of detected) {
     const link = await resolveWithRoster(m);
     const mention: ExtractedMention = { label: m.name, relationship: m.relationship, context: m.context, valence: m.valence, link };
     if (link.kind === 'new') {
-      const key = canonical(m.name);
-      let index = newKeys.indexOf(key);
-      if (index === -1) {
-        index = newKeys.push(key) - 1;
-        newSeeds.push(m);
-      }
-      mention.newPersonIndex = index;
+      const folded = foldIntoNewPeople(provisional, m.name);
+      provisional = folded.people;
+      if (folded.index === newSeeds.length) newSeeds.push(m);
+      mention.newPersonIndex = folded.index;
     }
     mentions.push(mention);
   }
 
-  let enriched = new Map<string, ReturnType<typeof parseEnrichment>[number]>();
+  let enriched: ReturnType<typeof parseEnrichment> = [];
   if (newSeeds.length > 0) {
-    const people = parseEnrichment(
+    enriched = parseEnrichment(
       await call({ instructions: enrichmentInstructions(deps.nicknameExamples), prompt: buildEnrichmentUser(text, newSeeds), schema: ENRICHMENT_SCHEMA, maximumResponseTokens: ENRICHMENT_MAX_TOKENS }),
       standingsLines(text),
     );
-    enriched = new Map(people.map((p) => [canonical(p.label), p]));
   }
+  // Keyed by seed, not by exact label: a model that rewords "Marcus" as "Marcus (nurse)" still
+  // describes Marcus (goodparts-tws).
+  const answerFor = matchEnrichment(provisional, enriched);
 
   const newPeople: NewPerson[] = newSeeds.map((seed, i) => {
-    const e = enriched.get(newKeys[i]);
+    const at = answerFor[i];
+    const e = at === undefined ? undefined : enriched[at];
     return {
       knownAs: seed.name,
       kind: e?.rosterKind ?? 'other',
       nickname: e?.nicknames[0] ?? null,
       firstName: e?.firstName ?? null,
       traits: e?.traits ?? [],
-      // Only the label the writer used. A relationship word ("friend") is a classification, not a
-      // name for this person; as an alias it would make a later "my friend" an exact match.
-      aliases: [seed.name],
+      // Only labels the writer used, every one this week. A relationship word ("friend") is a
+      // classification, not a name for this person; as an alias it would make a later "my friend"
+      // an exact match.
+      aliases: [...provisional[i].labels],
     };
   });
 

@@ -94,6 +94,28 @@ describe('extractWeek', () => {
     expect(out.mentions.map((m) => m.newPersonIndex)).toEqual([0, 0, 1]);
   });
 
+  it('folds "Mom" and "my mother" into one new person on a cold start (goodparts-tws)', async () => {
+    const { respond, calls } = fakeRespond({
+      detection: detection([person('Mom', { relationship: 'mother' }), person('my mother', { relationship: 'mother' })]),
+      enrichment: { people: [{ label: 'Mom', rosterKind: 'family', firstName: '', nicknames: ['Home Base', 'The Original'], traits: [] }] },
+    });
+    const out = await extractWeek('text', [], { respond, nicknameExamples: [] });
+    expect(out.newPeople).toHaveLength(1);
+    expect(out.newPeople[0].knownAs).toBe('Mom');
+    expect(out.newPeople[0].aliases).toEqual(['Mom', 'my mother']);
+    expect(out.mentions.map((m) => m.newPersonIndex)).toEqual([0, 0]);
+    expect(calls.find((c) => c.schema === ENRICHMENT_SCHEMA)?.prompt).toContain('NEW PEOPLE:\n- Mom (mother): about Mom\n\nENTRY:');
+  });
+
+  it('attaches enrichment whose label the model reworded (goodparts-tws)', async () => {
+    const { respond } = fakeRespond({
+      detection: detection([person('Marcus', { relationship: 'nurse' })]),
+      enrichment: { people: [{ label: 'Marcus (nurse)', rosterKind: 'roster', firstName: 'Marcus', nicknames: ['Night Shift', 'The Nurse'], traits: ['calm'] }] },
+    });
+    const out = await extractWeek('text', [], { respond, nicknameExamples: [] });
+    expect(out.newPeople[0]).toMatchObject({ knownAs: 'Marcus', kind: 'roster', nickname: 'Night Shift', traits: ['calm'] });
+  });
+
   it('keeps a detected relationship out of the aliases, so "my friend" stays open later', async () => {
     const { respond } = fakeRespond({ detection: detection([person('Priya', { relationship: 'friend' })]), enrichment: { people: [] } });
     const out = await extractWeek('text', [], { respond, nicknameExamples: [] });
