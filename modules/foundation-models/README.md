@@ -50,7 +50,8 @@ wrapping `ModelManagerServices.ModelManagerError 1046`, which the mapper also ca
 
 Apple granted the entitlement on 2026-11-02 and it is enabled on the App ID. The `testflight`
 profile in `eas.json` sets the flag and builds for store distribution, uploaded to internal
-TestFlight only; `development` and `preview` leave it off. The device-build train is version
+TestFlight only. The `production` profile, the store build, sets it too (goodparts-45ac);
+`development` and `preview` leave it off. The device-build train is version
 0.1.0 with the build number managed by EAS (`appVersionSource: remote`); 1.0.0 stays for the
 store. Confirm a signed build with
 `codesign -d --entitlements :- Payload/Roster.app 2>&1 | grep -A1 private-cloud-compute` (the

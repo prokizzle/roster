@@ -4,8 +4,8 @@
 // per app; it was granted for com.feelingmindful.roster on 2026-11-02 and enabled on the App ID.
 // A build that claims an entitlement its provisioning profile lacks fails to sign, so the
 // entitlement is written only when asked for: the plugin option `privateCloudCompute: true`, or
-// the environment variable ROSTER_PCC_ENTITLEMENT=1. The `testflight` EAS profile sets it; the
-// development and preview profiles leave it off, so their ad-hoc profiles keep signing.
+// the environment variable ROSTER_PCC_ENTITLEMENT=1. The `testflight` and `production` EAS profiles
+// set it; the development and preview profiles leave it off, so their ad-hoc profiles keep signing.
 //
 // The same flag writes RosterPrivateCloudComputeEntitled into Info.plist. The native module reads
 // it and refuses PCC with `entitlementMissing` before touching the model, because an unentitled
