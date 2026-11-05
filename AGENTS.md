@@ -1,6 +1,7 @@
 # Roster — Agent Guide
 
-The Roster is the fifth app on the shared Supabase project (Nick, 2026-11-02). Business context
+The Roster v1 runs fully on the device, with no backend, account or sign-in (Nick, 2026-11-05;
+decision 007, superseding backend 038 for v1). Business context
 lives in the company wiki (`wiki/concepts/roster-tracker-app.md`); read it before product work.
 This folder is the app's scaffold (goodparts-20w). It has its own `package.json` and lockfile,
 no hoisting, Expo SDK 57 pins; see the monorepo root `CLAUDE.md` for why.
@@ -77,7 +78,8 @@ Never add a replay, trace or profile sample rate: the SDK starts the feature for
 included.
 
 ## What is not here yet
-- Supabase client, anonymous sign-in and bind-session: goodparts-tqm.
+- No Supabase client, by design (decision 007). `@supabase/supabase-js` is still in
+  `package.json` for the pin check until goodparts-cdd9 removes it; never import it.
 - A notes source and the nightly wiring that calls `extractWeek` on it.
 - The paywall around `EpisodeScreen` (goodparts-22y) and the recorded episode fixture.
 - Sentry source map upload: `SENTRY_DISABLE_AUTO_UPLOAD` is on in every profile.
