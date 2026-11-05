@@ -65,9 +65,18 @@ outputs for five synthetic weeks; decision 004 records what was measured and wha
 pack's tone as instructions (`prompt.ts`). `path.ts` picks Private Cloud Compute when available and
 under quota, else the device, and falls back to the device on a PCC error or a 20 s deadline.
 `names.ts` scrubs every stored first name from the answer before it is rendered or saved
-(`episodes` table, schema v2). `EpisodeScreen` is the first screen: progress while writing, the
+(`episodes` table, schema v2). `EpisodeScreen` is the Episode tab: progress while writing, the
 text and a share sheet when ready. Decision 005. Episode fixtures are not recorded yet (the host
 model is down); tests script `respond`.
+
+## Navigation (goodparts-n4lq)
+`src/navigation/`: a four-tab shell (Notes, Roster, Episode, Settings), opening on Notes, built
+on plain React Native with no navigation library, so it adds no native module and leaves the
+fingerprint alone. `tabs.ts` is the tab list. `AppShell` mounts a screen on its tab's first open
+and keeps it mounted while hidden, so the episode is not rewritten and a draft is not lost on a
+tab switch. `App.tsx` passes the screens. A new screen replaces its `PlaceholderScreen` there.
+Use RN's `role`/`aria-*` props, not `accessibilityState`: react-native-web, which the tests
+render through, maps only the former.
 
 ## Error monitoring
 `src/observability/`: Sentry, project `roster-ios`, errors only (goodparts-3gt.3, decision 006).
@@ -80,8 +89,10 @@ included.
 ## What is not here yet
 - No Supabase client, by design (decision 007). `@supabase/supabase-js` is still in
   `package.json` for the pin check until goodparts-cdd9 removes it; never import it.
-- A notes source and the nightly wiring that calls `extractWeek` on it.
-- The paywall around `EpisodeScreen` (goodparts-22y) and the recorded episode fixture.
+- The Notes, Roster and Settings screens (goodparts-4h8f, goodparts-xc4g, goodparts-5uod); their
+  tabs show `PlaceholderScreen` until then.
+- The nightly wiring that calls `extractWeek` on saved notes (goodparts-vj8u).
+- The paywall around `EpisodeScreen` (goodparts-dsvh) and the recorded episode fixture.
 - Sentry source map upload: `SENTRY_DISABLE_AUTO_UPLOAD` is on in every profile.
 - Biome does not lint `modules/*/src` yet; the root `biome.json` covers `apps/roster/src` only.
 - The App Store Connect record and the `submit` block in `eas.json`: Nick.
