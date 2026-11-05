@@ -68,6 +68,42 @@ describe('foldIntoNewPeople', () => {
     expect(fold(['Mother-in-law', 'Mom']).indexes).toEqual([0, 1]);
   });
 
+  it('folds a possessive label on a name the person is called by, or the same words (goodparts-yark)', () => {
+    expect(fold(["Priya's sister Ana", 'Ana']).indexes).toEqual([0, 0]);
+    expect(fold(['Ana', "Priya's sister Ana"]).indexes).toEqual([0, 0]);
+    expect(fold(["Marcus' sister", "Marcus's sister"]).indexes).toEqual([0, 0]);
+    expect(fold(["Ana's sister", 'Ana']).indexes).toEqual([0, 1]);
+    expect(fold(["Marcus Reed's sister", 'Marcus Reed']).indexes).toEqual([0, 1]);
+    expect(fold(['Marcus Reed', "Marcus Reed's sister"]).indexes).toEqual([0, 1]);
+    expect(fold(["Aunt Rosa's son", 'Aunt Rosa']).indexes).toEqual([0, 1]);
+    expect(fold(["J's sister", 'my sister']).indexes).toEqual([0, 1]);
+    expect(fold(["J's sister", "M's sister"]).indexes).toEqual([0, 1]);
+    expect(fold(["Marcus de Silva's sister", 'Marcus']).indexes).toEqual([0, 1]);
+    expect(fold(['Marcus', "Marcus de Silva's sister"]).indexes).toEqual([0, 1]);
+    expect(fold(["Mom's sister", "my mother's sister"]).indexes).toEqual([0, 0]);
+    expect(fold(["Mom's sister", "My mother's sister"]).indexes).toEqual([0, 0]);
+    expect(fold(["Priya's Aunt", 'Aunt']).indexes).toEqual([0, 1]);
+    expect(fold(['Aunt', "Priya's Aunt"]).indexes).toEqual([0, 1]);
+  });
+
+  it('lets a bare label join one with an initial, never two initials (goodparts-yark)', () => {
+    expect(fold(['Aunt J', 'Aunt']).indexes).toEqual([0, 0]);
+    expect(fold(['Aunt', 'Aunt J', 'Aunt M']).indexes).toEqual([0, 0, 1]);
+    expect(fold(['Aunt (J)', 'Aunt M']).indexes).toEqual([0, 1]);
+    expect(fold(['Dr. K.', 'Dr. J.']).indexes).toEqual([0, 1]);
+    expect(fold(['Aunt J', 'Aunt Rosa']).indexes).toEqual([0, 1]);
+    expect(fold(['Aunt Rosa', 'Aunt J']).indexes).toEqual([0, 1]);
+    expect(fold(['Aunt J', 'Aunt Jo']).indexes).toEqual([0, 0]);
+    expect(fold(['I. Reed', 'M. Reed']).indexes).toEqual([0, 1]);
+    expect(fold(['A. Reed', 'M. Reed']).indexes).toEqual([0, 1]);
+  });
+
+  it('does not take an article for an initial (goodparts-yark)', () => {
+    expect(fold(['Marcus', 'Marcus, a nurse']).indexes).toEqual([0, 0]);
+    expect(fold(['A friend from work', 'Aunt J']).indexes).toEqual([0, 1]);
+    expect(fold(['the friend from work J', 'A friend from work J']).indexes).toEqual([0, 0]);
+  });
+
   it('does not let a bare name bridge two qualified people', () => {
     expect(fold(['Sam', 'Sam from work', 'Sam from the gym']).indexes).toEqual([0, 0, 1]);
   });
@@ -102,6 +138,13 @@ describe('matchEnrichment', () => {
   it('never places an answer by line order when it shares a name with a seed', () => {
     const two: ProvisionalPerson[] = [{ labels: ['Marcus', 'Marcus the ER nurse'] }, { labels: ['Priya'] }];
     expect(matchEnrichment(two, [{ label: 'Marcus' }, { label: 'Marcus from work' }])).toEqual([0, undefined]);
+  });
+
+  it('matches a decorated answer to the label the model was shown (goodparts-yark)', () => {
+    const multi: ProvisionalPerson[] = [{ labels: ['Sam', 'Sam the engineer from work'] }, { labels: ['Priya'] }];
+    expect(matchEnrichment(multi, [{ label: 'Sam (coworker)' }])).toEqual([0, undefined]);
+    expect(matchEnrichment([{ labels: ['Sam', 'Sam J'] }], [{ label: 'Sam M' }])).toEqual([undefined]);
+    expect(matchEnrichment([{ labels: ['Marcus Reed'] }], [{ label: "Marcus Reed's sister" }])).toEqual([undefined]);
   });
 
   it('gives each seed one answer at most', () => {

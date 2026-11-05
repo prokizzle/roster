@@ -48,17 +48,30 @@ temperature 0.4:
   linking to the roster: two labels meet only on the same content words after kin folding, anchored by a
   shared name or a kin title ("the gym guy" is not "the gym girl"), or on
   a shared name where one label's words contain the other's ("Marcus" and "Marcus the ER nurse").
-  A shared descriptor alone never folds, nor does a possessive ("Priya's sister" is not Priya;
-  a label with a possessive folds only on the same words in the same order), nor a kin title
-  ("Mother-in-law" is not Mom), nor labels whose initials or guy/girl differ ("Aunt J" is not
-  "Aunt M"). Every guard errs toward a split, never a merge: a mislink corrupts the roster. A
-  label joins a person only when it fits every label that person already has, so a bare "Sam"
-  cannot bridge "Sam from work" and "Sam from the gym"; and a label that fits two of the week's
-  new people starts another rather than guessing.
+  A shared descriptor alone never folds, nor does a possessive owner ("Priya's sister" is not
+  Priya): a label with a possessive folds on the same words in the same order ("Marcus' sister"
+  and "Marcus's sister", with the same owner: "J's sister" is not "my sister"), or on a name the
+  person is called by ("Priya's sister Ana" and "Ana"), never the owner's: the whole owner goes,
+  so "Marcus Reed's sister" is not "Marcus Reed", nor "Marcus de Silva's sister" Marcus; owners
+  are kin folded, without determiners, so "Mom's sister" is "My mother's sister". A role word
+  after a possessive is a relation, not a name: "Priya's Aunt" is not "Aunt". A kin title is not a name ("Mother-in-law" is not Mom). Initials (capitalised
+  single letters through punctuation and possessives, "Aunt (J)", "J's"; not "a" or a
+  label-initial "A") and guy/girl may not conflict: "Aunt J" is not
+  "Aunt M", but a bare "Aunt" may join "Aunt J", as a bare "Sam" may join "Sam from work". A name that
+  does not start with the initial contradicts it: "Aunt J" is not "Aunt Rosa", but may be "Aunt
+  Jo". Line order treats an answer that names a seed, owner names included, as named. Every
+  guard errs toward a split, never a merge: a mislink corrupts the roster.
+  Two splits stay on purpose (goodparts-yark). A label joins a person only when it fits every
+  label that person already has, so after "Sam" and "Sam from work" fold, "Sam from the gym"
+  starts another person: the bare "Sam" cannot bridge two qualified people. And a label that
+  fits two of the week's new people starts another rather than guessing, since either guess
+  could merge two people.
 - Enrichment (kind, first name, nicknames, traits) is one call per week for the new people only.
   Its answers are matched to the NEW PEOPLE seeds, not by exact label: first an exact label, then
   a label that names one seed only by the folding rule ("Marcus (nurse)" for "Marcus"; a label that
-  names two seeds stays open even when one has its answer), then line
+  names two seeds stays open even when one has its answer), then one that folds with the seed's
+  first label alone, the NEW PEOPLE line the model was shown ("Sam (coworker)" for a seed also
+  called "Sam the engineer from work"), then line
   order when the model answered once per seed and the answer shares no name with any seed's
   labels. An unmatched seed
   keeps kind `other` and no nickname.
