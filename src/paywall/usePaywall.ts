@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Purchases from 'react-native-purchases';
-import type { Plan } from './copy';
+import type { Plan } from '../copy';
 import { type EpisodePackages, isCancelled, isPending, pickPackages, restoreOutcome, trialApplies } from './packages';
 
 /** `trial`: the annual plan's free week applies to this account (packages.ts `trialApplies`). */

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { StoredEpisode } from '../store/roster-store';
+import { Text } from 'react-native';
 import { EpisodeView } from './EpisodeView';
 
 const episode: StoredEpisode = { weekId: 'w', title: 'Spotter Season', text: 'Spotter Season\n\nYou had a week.\n\nStandings\n1. Deadlift Spotter, moved up', path: 'onDevice', writtenAt: '2026-11-03T00:00:00.000Z' };
@@ -8,7 +9,7 @@ const episode: StoredEpisode = { weekId: 'w', title: 'Spotter Season', text: 'Sp
 describe('EpisodeView', () => {
   it('shows the progress label while working', () => {
     render(<EpisodeView state={{ status: 'working', phase: 'writing:onDevice' }} onRetry={() => {}} onShare={() => {}} />);
-    expect(screen.getByText('Writing this week’s episode on your phone')).toBeInTheDocument();
+    expect(screen.getByText("Writing this week's episode on your phone")).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
@@ -46,6 +47,16 @@ describe('EpisodeView', () => {
       r.unmount();
     }
     expect(onWriteSample).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the footer mounted across every state, the working one included', () => {
+    const footer = <Text>Voice eval panel</Text>;
+    const { rerender } = render(<EpisodeView state={{ status: 'working', phase: 'reading' }} onRetry={() => {}} onShare={() => {}} footer={footer} />);
+    expect(screen.getByText('Voice eval panel')).toBeInTheDocument();
+    rerender(<EpisodeView state={{ status: 'empty' }} onRetry={() => {}} onShare={() => {}} footer={footer} />);
+    expect(screen.getByText('Voice eval panel')).toBeInTheDocument();
+    rerender(<EpisodeView state={{ status: 'failed', message: 'nope', errorName: 'Error' }} onRetry={() => {}} onShare={() => {}} footer={footer} />);
+    expect(screen.getByText('Voice eval panel')).toBeInTheDocument();
   });
 
   it('shows the path, the fallback and the typed error only with diagnostics on', () => {

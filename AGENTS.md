@@ -35,11 +35,22 @@ JSON-Schema-guided `respond`, typed errors, and the PCC entitlement behind a fla
 (`README.md` there; decision 002). The same module registers the nightly `BGProcessingTask`
 (`com.feelingmindful.roster.nightly`, external power required) and logs its runs on the phone.
 
+## Copy and the voice (goodparts-9yfm, decision 010)
+Every user-facing string lives in `src/copy/`, one bundle per surface, re-exported from
+`src/copy/index.ts`; screens hold no prose of their own, so a new string goes in a bundle there.
+The voice is the drama-queen best friend Nick set on 2026-11-05 (the guide is in decision 010):
+shady, never cruel, "babe", no slurs, nothing past "damn" or "hell". `voice.ts` is the hard-limit
+check and `all-copy.test.ts` runs every string through it and the seed pack's forbidden terms;
+`facts.test.ts` pins the facts the voice wraps (disclosure claims, plan labels, Apple's
+subscription sentences, the delete consequence, the note cap); `disclosure.test.ts` holds each
+disclosure claim to the code. Labels a reviewer or screen reader looks for stay standard.
+
 ## Seed pack
 `src/seed/seed-pack.v1.json` is the v1 seed pack (goodparts-ahy): nickname style examples, episode
 tone notes and archetype illustration references, bundled in the app. Its content is copy Nick
 approved; change it only with his sign-off, and keep `schema.ts` (shape, forbidden terms) and
-`real-name.ts` (real-name-shaped nicknames) green. Serving it from the backend waits until a pack
+`real-name.ts` (real-name-shaped nicknames) green. The tone lines carry the voice and its hard
+limits (decision 010); `all-copy.test.ts` holds them to the same check as the app's strings. Serving it from the backend waits until a pack
 must change without a store build.
 
 ## Purchases
@@ -59,10 +70,9 @@ folds the paywall to the free line plus a button back to it; the tab has nothing
 (the trial strings appear only then; unknown counts as no), runs one purchase or restore at a time
 and reports the outcome (restored, nothing to restore, failed, or pending for Ask to Buy); unlocking
 itself comes from `useEpisodesEntitlement` following CustomerInfo. Restore Purchases stays visible
-in every state, prices included or not; "Not now" is disabled while a purchase or restore runs. The strings live in `copy.ts` and are the coordinator's
-(Nick delegated them, bead comment of 2026-11-05); prices come from each package's
-`priceString` and are never written in code (`copy.test.ts` also holds the seed pack's forbidden
-terms against them). Order: the gate takes the root's one model check (`ShellActions.model`,
+in every state, prices included or not; "Not now" is disabled while a purchase or restore runs. The strings live in `src/copy/paywall.ts`
+(decision 010); prices come from each package's `priceString` and are never written in code
+(`src/copy/facts.test.ts` pins that and the plan labels). Order: the gate takes the root's one model check (`ShellActions.model`,
 goodparts-fzhh) and shows `EpisodeUnavailable` first, so nobody sees a paywall for something
 their phone cannot run; then the paywall; then `EpisodeScreen`.
 
@@ -86,9 +96,14 @@ save, app open, return to the foreground and nightly task, single-flight on the 
 pack's tone as instructions (`prompt.ts`). `path.ts` picks Private Cloud Compute when available and
 under quota, else the device, and falls back to the device on a PCC error or a 20 s deadline.
 `names.ts` scrubs every stored first name from the answer before it is rendered or saved
-(`episodes` table, schema v2). `EpisodeScreen` is the Episode tab: progress while writing, the
-text and a share sheet when ready. Decision 005. Episode fixtures are not recorded yet (the host
-model is down); tests script `respond`.
+(`episodes` table, schema v2). A refusal from the device model becomes the template recap
+(`template.ts`: one voiced sentence per standing, from the standings alone), stored and shared like
+any episode, never an error (decision 010). `EpisodeScreen` is the Episode tab: progress while
+writing, the text and a share sheet when ready. Decision 005. Episode fixtures are not recorded yet
+(the host model is down); tests script `respond`. `src/episode/eval/` is the voice eval: twelve
+synthetic weeks, built through `buildEpisodeInput`, through the real `writeEpisode` on the device
+model only, counting refusals, hard-limit hits and forbidden terms; its panel sits on the Episode
+tab under the TestFlight-only sample-week flag, outside `EpisodeView`, and shares the report as text.
 
 ## Navigation (goodparts-n4lq)
 `src/navigation/`: a four-tab shell (Notes, Roster, Episode, Settings), opening on Notes, built

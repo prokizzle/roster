@@ -86,6 +86,6 @@ describe('PlaceholderScreen', () => {
   it('names the section and says it is not built yet', () => {
     render(<PlaceholderScreen title="Roster" />);
     expect(screen.getByRole('heading', { name: 'Roster' })).toBeInTheDocument();
-    expect(screen.getByText('Not built yet.')).toBeInTheDocument();
+    expect(screen.getByText('Not built yet. Patience, babe.')).toBeInTheDocument();
   });
 });

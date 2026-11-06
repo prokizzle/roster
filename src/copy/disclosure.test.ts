@@ -5,7 +5,7 @@ import { episodeUser } from '../episode/prompt';
 import { SAMPLE_WEEKS } from '../episode/sample-week';
 import { scrubEvent } from '../observability/scrub';
 import { sampleContent } from '../sample/sample-content';
-import { DISCLOSURE } from './copy';
+import { DISCLOSURE } from './onboarding';
 
 vi.mock('react-native-purchases', () => ({
   default: { configure: vi.fn(), setLogLevel: vi.fn() },
@@ -40,7 +40,7 @@ describe('the data disclosure matches the code', () => {
   });
 
   it('2: episodes are written from nicknames, traits and standings, never the text of the notes', () => {
-    expect(DISCLOSURE.bullets[1]).toContain('never from the text of your notes');
+    expect(DISCLOSURE.bullets[1]).toContain('Never from your actual notes');
     const { input } = sampleContent();
     const prompt = episodeUser(input);
     for (const c of input.cast) expect(prompt).toContain(c.nickname);
@@ -71,7 +71,7 @@ describe('the data disclosure matches the code', () => {
   });
 
   it('5: Settings has "Delete everything"', () => {
-    expect(DISCLOSURE.bullets[4]).toContain('delete everything in Settings');
+    expect(DISCLOSURE.bullets[4]).toContain('Delete everything in Settings');
     expect(readFileSync(join(ROOT, 'src/settings/SettingsScreen.tsx'), 'utf8')).toContain('SETTINGS.deleteAll');
   });
 });

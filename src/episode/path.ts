@@ -33,6 +33,8 @@ export interface FallbackDeps {
   respond: Respond;
   choosePath(): Promise<ModelTarget>;
   onProgress?(progress: EpisodeProgress): void;
+  /** Called with the reason when PCC was chosen and failed, before the device is tried. */
+  onFellBack?(reason: string): void;
   pccDeadlineMs?: number;
 }
 
@@ -63,6 +65,7 @@ export async function writeWithFallback<T>(request: Omit<RespondRequest, 'target
       return { result, path, fellBack: null };
     } catch (error) {
       fellBack = error instanceof Error ? error.message : String(error);
+      deps.onFellBack?.(fellBack);
     } finally {
       limit.clear();
     }

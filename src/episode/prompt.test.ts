@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { voiceIssues } from '../copy/voice';
 import { loadSeedPack } from '../seed';
 import { EPISODE_SCHEMA, episodeInstructions, episodeUser, parseEpisode, renderEpisode } from './prompt';
 import type { EpisodeInput } from './standings';
@@ -62,5 +63,18 @@ describe('parseEpisode and renderEpisode', () => {
       '3. Night Shift, slipped',
       'Off the roster: Fourth Street',
     ]);
+  });
+});
+
+describe('the voice in the instructions (goodparts-9yfm)', () => {
+  it('carries the persona, the hard limits and the fallback rule, inside the forbidden terms', () => {
+    const text = episodeInstructions(pack);
+    expect(text).toMatch(/best friend/);
+    expect(text).toMatch(/babe/);
+    expect(text).toMatch(/second person/);
+    expect(text).toMatch(/damn/);
+    expect(text).toMatch(/never cruel/i);
+    expect(text).toMatch(/no advice/i);
+    for (const line of pack.episode.tone) expect(voiceIssues(line), line).toEqual([]);
   });
 });

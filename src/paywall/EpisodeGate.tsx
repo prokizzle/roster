@@ -4,7 +4,7 @@ import { EpisodeScreen, EpisodeUnavailable } from '../episode/EpisodeScreen';
 import { colors } from '../navigation/colors';
 import type { ModelAvailabilityStatus } from '../onboarding/useModelAvailability';
 import { useEpisodesEntitlement } from '../purchases/useEpisodesEntitlement';
-import { PAYWALL_COPY } from './copy';
+import { PAYWALL_COPY } from '../copy';
 import { PAYWALL_LINKS, type PaywallLink } from './links';
 import { PaywallView } from './PaywallView';
 import { usePaywall } from './usePaywall';

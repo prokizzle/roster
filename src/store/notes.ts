@@ -1,3 +1,4 @@
+import { NOTES_COPY } from '../copy';
 import type { SqlDriver } from './driver';
 
 /** One note the person wrote, typed or dictated with the keyboard (goodparts-4h8f). */
@@ -19,13 +20,13 @@ export const NOTE_MAX_CHARS = 2000;
 
 export class NoteTextError extends Error {
   constructor(readonly reason: 'empty' | 'tooLong') {
-    super(reason === 'empty' ? 'A note needs some text.' : `A note can be at most ${NOTE_MAX_CHARS} characters.`);
+    super(reason === 'empty' ? NOTES_COPY.noteEmpty : NOTES_COPY.noteTooLong(NOTE_MAX_CHARS));
     this.name = 'NoteTextError';
   }
 }
 
 /** What the person sees when an edit finds its note gone; the view keeps the text as a new note. */
-export const NOTE_MISSING_MESSAGE = 'That note was deleted, so the change was not saved. Your text is still here to save as a new note.';
+export const NOTE_MISSING_MESSAGE = NOTES_COPY.noteMissing;
 
 /** An edit to a note that is no longer there, e.g. deleted while a stale list was on screen. */
 export class NoteMissingError extends Error {

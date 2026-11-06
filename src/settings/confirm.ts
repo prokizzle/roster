@@ -1,5 +1,5 @@
 import { Alert } from 'react-native';
-import { SETTINGS } from '../onboarding/copy';
+import { SETTINGS } from '../copy';
 
 /** Asks before "Delete everything"; resolves true only when the person taps Delete. */
 export type ConfirmDelete = () => Promise<boolean>;

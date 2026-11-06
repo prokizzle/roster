@@ -35,10 +35,10 @@ describe('reduceEpisodeState', () => {
 
 describe('progressLabel', () => {
   it('has copy for every phase, in her words, naming the device or Private Cloud Compute', () => {
-    expect(progressLabel('reading')).toBe('Reading your week');
-    expect(progressLabel('choosingPath')).toBe('Picking where to write');
-    expect(progressLabel('writing:onDevice')).toBe('Writing this week’s episode on your phone');
-    expect(progressLabel('writing:privateCloudCompute')).toBe('Writing this week’s episode on Private Cloud Compute');
+    expect(progressLabel('reading')).toBe('Reading your week. Taking notes.');
+    expect(progressLabel('choosingPath')).toBe('Deciding where to write this');
+    expect(progressLabel('writing:onDevice')).toBe("Writing this week's episode on your phone");
+    expect(progressLabel('writing:privateCloudCompute')).toBe("Writing this week's episode on Private Cloud Compute");
     expect(progressLabel('done')).toBe('Done');
   });
 

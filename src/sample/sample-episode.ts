@@ -1,18 +1,20 @@
 import type { EpisodeText } from '../episode/prompt';
 
 /**
- * The bundled sample episode (goodparts-fzhh): prose approved by the coordinator under Nick's
- * delegation, so the sample needs no model. Every standing it states must match what the real
+ * The bundled sample episode (goodparts-fzhh; voiced in goodparts-9yfm from Nick's design), so
+ * the sample needs no model. Every standing it states must match what the real
  * standings code computes from the sample weeks; `sample-content.test.ts` holds that.
  */
 export const SAMPLE_EPISODE: EpisodeText = {
   title: 'New Shoes, Same Spot',
   episode: [
-    "Deadlift Spotter skips Tuesday without a word and turns up Thursday in new shoes, same spot, so he's holding.",
-    'Night Shift cancels dinner for a double shift, the third this month, and still holds his place.',
-    "Most of your week is other people's schedules, and you're the one keeping track.",
-    'Nobody leaves the roster.',
-    'Next week, someone gets to explain the shoes.',
+    "Deadlift Spotter ghosts Tuesday, no text, nothing, then strolls in Thursday in brand-new shoes like we wouldn't notice.",
+    "Somehow he's holding.",
+    'Night Shift cancels dinner for a double shift.',
+    "Third time this month, babe, and he's still holding, which is me being generous.",
+    "You spent the whole week managing other people's calendars.",
+    'Nobody gets cut.',
+    'Next week, someone explains the shoes.',
   ].join(' '),
 };
 

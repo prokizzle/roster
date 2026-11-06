@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_WEEK_FLAG } from './sample-week';
@@ -12,6 +12,13 @@ const easJson = JSON.parse(readFileSync(resolve(process.cwd(), 'eas.json'), 'utf
 const production = easJson.build.production;
 const PCC_FLAG = 'ROSTER_PCC_ENTITLEMENT';
 
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = resolve(dir, name);
+    return statSync(path).isDirectory() ? sources(path) : /\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
 describe('the production EAS profile', () => {
   it('claims the Private Cloud Compute entitlement', () => {
     expect(production.env[PCC_FLAG]).toBe('1');
@@ -19,6 +26,24 @@ describe('the production EAS profile', () => {
 
   it('never sets the sample-week flag', () => {
     expect(Object.keys(production.env)).not.toContain(SAMPLE_WEEK_FLAG);
+  });
+
+  it('never renders the voice eval panel: it hangs off the same flag, from the Episode tab only (decision 010)', () => {
+    const src = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+    const screen = src('src/episode/EpisodeScreen.tsx');
+    expect(screen).toMatch(/const sampleWeek = isSampleWeekEnabled\(process\.env\.EXPO_PUBLIC_ROSTER_SAMPLE_WEEK\)/);
+    expect(screen).toMatch(/sampleWeek \? <VoiceEvalPanel /);
+    // No other screen may mount the panel.
+    const importers = sources(resolve(process.cwd(), 'src')).filter((f) => !/\.test\.tsx?$/.test(f) && /from '[^']*VoiceEvalPanel'/.test(src(f)));
+    expect(importers.map((f) => f.replace(`${process.cwd()}/`, ''))).toEqual(['src/episode/EpisodeScreen.tsx']);
+  });
+
+  it('the voice eval reads synthetic weeks only, never the store', () => {
+    for (const file of sources(resolve(process.cwd(), 'src/episode/eval')).filter((f) => !/\.test\.tsx?$/.test(f))) {
+      const text = readFileSync(file, 'utf8');
+      expect(text, file).not.toMatch(/from '[^']*\/store\//);
+      expect(text, file).not.toMatch(/openAppStore|RosterStore|listWeeks|mentionsForWeek|notesForWeek/);
+    }
   });
 
   it('publishes to the production channel and auto-increments the build number', () => {

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Pressable, Text } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 import type { Availability } from '../../modules/foundation-models/src/types';
-import { DISCLOSURE, READY, SAMPLE, WELCOME } from '../onboarding/copy';
+import { DISCLOSURE, READY, SAMPLE, WELCOME } from '../copy';
 import { hasSeenOnboarding, markOnboardingSeen } from '../onboarding/prefs';
 import { memoryPrefs } from '../onboarding/memory-prefs';
 import type { SharedStore } from '../store/shared-store';

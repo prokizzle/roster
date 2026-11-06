@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { DISCLOSURE, MODEL_UNAVAILABLE, noteCountRecap, READY, WELCOME } from './copy';
+import { DISCLOSURE, MODEL_UNAVAILABLE, noteCountRecap, READY, WELCOME } from '../copy';
 import { ModelUnavailableView } from './ModelUnavailableView';
 import { OnboardingFlow } from './OnboardingFlow';
 

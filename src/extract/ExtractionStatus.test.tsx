@@ -13,7 +13,7 @@ describe('ExtractionStatus (goodparts-vj8u)', () => {
     const { rerender } = render(<ExtractionStatus state={{ kind: 'running', done: 0, total: 1, extractedRuns: 0 }} onRetry={vi.fn()} />);
     expect(screen.getByText(EXTRACTION_COPY.running)).toBeInTheDocument();
     rerender(<ExtractionStatus state={{ kind: 'running', done: 1, total: 3, extractedRuns: 0 }} onRetry={vi.fn()} />);
-    expect(screen.getByText('Reading your notes… week 2 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Reading your notes. Week 2 of 3.')).toBeInTheDocument();
   });
 
   it.each([

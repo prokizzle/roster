@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Alert } from 'react-native';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SETTINGS } from '../onboarding/copy';
+import { SETTINGS } from '../copy';
 import { alertConfirmDelete } from './confirm';
 import { SettingsScreen } from './SettingsScreen';
 

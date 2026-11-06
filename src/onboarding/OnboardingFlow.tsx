@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../navigation/colors';
 import { LinkButton, PrimaryButton } from '../ui/buttons';
-import { DISCLOSURE, READY, WELCOME } from './copy';
+import { DISCLOSURE, READY, WELCOME } from '../copy';
 import { ModelUnavailableView } from './ModelUnavailableView';
 import type { ModelAvailabilityStatus } from './useModelAvailability';
 

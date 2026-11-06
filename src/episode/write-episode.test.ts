@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { ContentBlockedError } from '../../modules/foundation-models/src/errors';
 import type { RespondResult } from '../../modules/foundation-models/src/types';
+import { renderEpisode } from './prompt';
+import { templateEpisode } from './template';
 import { recordingRespond } from './test/recording-respond';
 import { loadSeedPack } from '../seed';
 import type { EpisodePerson } from './names';
@@ -74,5 +77,59 @@ describe('writeEpisode', () => {
     const phases: string[] = [];
     await writeEpisode(input, people, { pack: loadSeedPack(), respond: recordingRespond(answer('T', 'E')).respond, ...onDevice, onProgress: (p) => phases.push(p) });
     expect(phases).toEqual(['choosingPath', 'writing:onDevice', 'done']);
+  });
+
+  it('falls back to the template recap when the device model refuses, never an error (decision 010)', async () => {
+    const { respond } = recordingRespond(async () => {
+      throw new ContentBlockedError('guardrailViolation', 'blocked');
+    });
+    const out = await writeEpisode(input, people, { pack: loadSeedPack(), respond, ...onDevice });
+    expect(out.refused).toBe('guardrailViolation');
+    expect(out.path).toBe('onDevice');
+    expect(out.title).toBe('Just the Standings, Babe');
+    expect(out.text).toBe(renderEpisode(templateEpisode(input), input));
+    expect(out.text).toContain('1. Deadlift Spotter, moved up');
+    expect(out.usage).toEqual({ inputTokens: 0, outputTokens: 0, seconds: 0 });
+  });
+
+  it('falls back to the template when PCC refuses and the device refuses too', async () => {
+    const pcc = { availability: async () => ({ status: 'available' }) as const, quotaUsage: async () => ({ status: 'belowLimit', approachingLimit: false, resetDate: null }) as const };
+    const { respond, calls } = recordingRespond(async (req) => {
+      throw new ContentBlockedError(req.target === 'privateCloudCompute' ? 'guardrailViolation' : 'refusal', 'no');
+    });
+    const out = await writeEpisode(input, people, { pack: loadSeedPack(), respond, ...pcc });
+    expect(calls.map((c) => c.target)).toEqual(['privateCloudCompute', 'onDevice']);
+    expect(out.refused).toBe('refusal');
+    expect(out.fellBack).toBe('no');
+  });
+
+  it('scrubs the template recap too: a nickname that is another person’s first name does not reach the saved text', async () => {
+    const ppl = [
+      { id: 'a', knownAs: 'Sam', nickname: 'Quiet Hours', firstName: 'Sam', aliases: [] },
+      { id: 'b', knownAs: 'the other one', nickname: 'Sam', firstName: null, aliases: [] },
+    ];
+    const collided: EpisodeInput = {
+      weekStartsOn: '2026-11-02',
+      cast: [
+        { personId: 'b', nickname: 'Sam', kind: 'roster', traits: [], mentions: 2, mood: 'warm', rank: 1, lastRank: null, standing: 'new' },
+        { personId: 'a', nickname: 'Quiet Hours', kind: 'roster', traits: [], mentions: 1, mood: 'mixed', rank: 2, lastRank: null, standing: 'new' },
+      ],
+      offRoster: [],
+      skippedWithoutNickname: 0,
+    };
+    const { respond } = recordingRespond(async () => {
+      throw new ContentBlockedError('refusal', 'no');
+    });
+    const out = await writeEpisode(collided, ppl, { pack: loadSeedPack(), respond, ...onDevice });
+    expect(out.refused).toBe('refusal');
+    // The recap prose is scrubbed like a written body; the standings list below it prints the roster's nicknames in both paths.
+    expect(out.text.split('\nStandings\n')[0]).not.toMatch(/\bSam\b/);
+    expect(out.scrubbed).toContain('Sam');
+  });
+
+  it('reports no refusal on a clean answer', async () => {
+    const { respond } = recordingRespond(answer('Week Two', 'Deadlift Spotter moved up.'));
+    const out = await writeEpisode(input, people, { pack: loadSeedPack(), respond, ...onDevice });
+    expect(out.refused).toBeNull();
   });
 });

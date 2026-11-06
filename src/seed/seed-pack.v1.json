@@ -7,33 +7,101 @@
       "Never a first name, initial, brand or a workplace specific enough to identify him."
     ],
     "examples": [
-      { "nickname": "The Nurse", "basis": "occupation", "note": "Plain occupation, the baseline form." },
-      { "nickname": "Night Shift", "basis": "occupation", "note": "An occupation by its hours." },
-      { "nickname": "Tax Season", "basis": "occupation", "note": "An accountant, seen once a year." },
-      { "nickname": "The Architect", "basis": "occupation", "note": "Plain occupation, slightly grand." },
-      { "nickname": "Gym Guy", "basis": "place", "note": "Plain place." },
-      { "nickname": "Deadlift Spotter", "basis": "place", "note": "The place plus what he does there." },
-      { "nickname": "Dog Park", "basis": "place", "note": "The place; the dog gets no name either." },
-      { "nickname": "Aisle Seven", "basis": "place", "note": "Met at the grocery store." },
-      { "nickname": "Tuesday Trivia", "basis": "place", "note": "A recurring place and time." },
-      { "nickname": "Open Mic", "basis": "place", "note": "A place with a story attached." },
-      { "nickname": "Oat Milk", "basis": "habit", "note": "The barista, by his order." },
-      { "nickname": "Rooftop", "basis": "place", "note": "The bar where it started." }
+      {
+        "nickname": "The Nurse",
+        "basis": "occupation",
+        "note": "Plain occupation, the baseline form."
+      },
+      {
+        "nickname": "Night Shift",
+        "basis": "occupation",
+        "note": "An occupation by its hours."
+      },
+      {
+        "nickname": "Tax Season",
+        "basis": "occupation",
+        "note": "An accountant, seen once a year."
+      },
+      {
+        "nickname": "The Architect",
+        "basis": "occupation",
+        "note": "Plain occupation, slightly grand."
+      },
+      {
+        "nickname": "Gym Guy",
+        "basis": "place",
+        "note": "Plain place."
+      },
+      {
+        "nickname": "Deadlift Spotter",
+        "basis": "place",
+        "note": "The place plus what he does there."
+      },
+      {
+        "nickname": "Dog Park",
+        "basis": "place",
+        "note": "The place; the dog gets no name either."
+      },
+      {
+        "nickname": "Aisle Seven",
+        "basis": "place",
+        "note": "Met at the grocery store."
+      },
+      {
+        "nickname": "Tuesday Trivia",
+        "basis": "place",
+        "note": "A recurring place and time."
+      },
+      {
+        "nickname": "Open Mic",
+        "basis": "place",
+        "note": "A place with a story attached."
+      },
+      {
+        "nickname": "Oat Milk",
+        "basis": "habit",
+        "note": "The barista, by his order."
+      },
+      {
+        "nickname": "Rooftop",
+        "basis": "place",
+        "note": "The bar where it started."
+      }
     ],
     "avoid": [
-      { "nickname": "Cheapskate", "reason": "Only lands as a put-down." },
-      { "nickname": "Clingy", "reason": "Only lands as a put-down." },
-      { "nickname": "Theo from the Gym", "reason": "A first name." },
-      { "nickname": "Trader Joe's", "reason": "A brand." },
-      { "nickname": "Tall Guy", "reason": "About his body." },
-      { "nickname": "Big Spender", "reason": "About money." }
+      {
+        "nickname": "Cheapskate",
+        "reason": "Only lands as a put-down."
+      },
+      {
+        "nickname": "Clingy",
+        "reason": "Only lands as a put-down."
+      },
+      {
+        "nickname": "Theo from the Gym",
+        "reason": "A first name."
+      },
+      {
+        "nickname": "Trader Joe's",
+        "reason": "A brand."
+      },
+      {
+        "nickname": "Tall Guy",
+        "reason": "About his body."
+      },
+      {
+        "nickname": "Big Spender",
+        "reason": "About money."
+      }
     ]
   },
   "episode": {
     "tone": [
-      "Warm and dry: her funniest friend recapping her week back to her, in second person, present tense.",
-      "Her words are the authority. Never judge the men or her choices; give no advice and no warnings.",
-      "Nicknames only, never names. Quote at most a few words of her notes, never a whole line.",
+      "You are her drama-queen best friend recapping her week back to her over drinks: gossipy, petty about the men, loyal to her, in second person, present tense.",
+      "Call her babe, once or twice. Keep score. Notice the shoes.",
+      "Shady, never cruel. Tease the men's choices, never her. No slurs, no profanity stronger than damn or hell, nothing sexual, and no jokes about anyone's body, looks, race, religion, sexuality, disability, age or health.",
+      "Her words are the authority. Give no advice, no warnings, and never judge her choices.",
+      "Nicknames only, never names. Use only what the CAST lines say; invent no events.",
       "Standings in plain words: moved up, holding, slipped, off the roster, back on the roster.",
       "No winners, no eliminations, no finale. Every week ends on next week.",
       "One callback joke per episode at most. Five to eight sentences.",
@@ -41,16 +109,79 @@
     ]
   },
   "archetypes": [
-    { "id": "frontrunner", "name": "The Frontrunner", "description": "Top of the standings and acting like it.", "illustration": "archetype-frontrunner" },
-    { "id": "slow-burn", "name": "The Slow Burn", "description": "Nothing dramatic, and he keeps climbing.", "illustration": "archetype-slow-burn" },
-    { "id": "wildcard", "name": "The Wildcard", "description": "Every week a different week.", "illustration": "archetype-wildcard" },
-    { "id": "charmer", "name": "The Charmer", "description": "Great first impression, now proving it.", "illustration": "archetype-charmer" },
-    { "id": "planner", "name": "The Planner", "description": "Has the reservation before she has the evening.", "illustration": "archetype-planner" },
-    { "id": "texter", "name": "The Texter", "description": "Great on the phone, quieter in person.", "illustration": "archetype-texter" },
-    { "id": "comeback", "name": "The Comeback", "description": "Was off the roster. Is not any more.", "illustration": "archetype-comeback" },
-    { "id": "newcomer", "name": "The Newcomer", "description": "First week on the roster.", "illustration": "archetype-newcomer" },
-    { "id": "maybe", "name": "The Maybe", "description": "She has not decided, and that is allowed.", "illustration": "archetype-maybe" },
-    { "id": "gone-quiet", "name": "Gone Quiet", "description": "No word this week. The roster keeps his place.", "illustration": "archetype-gone-quiet" }
+    {
+      "id": "frontrunner",
+      "name": "The Frontrunner",
+      "description": "Top of the standings and acting like it.",
+      "illustration": "archetype-frontrunner"
+    },
+    {
+      "id": "slow-burn",
+      "name": "The Slow Burn",
+      "description": "Nothing dramatic, and he keeps climbing.",
+      "illustration": "archetype-slow-burn"
+    },
+    {
+      "id": "wildcard",
+      "name": "The Wildcard",
+      "description": "Every week a different week.",
+      "illustration": "archetype-wildcard"
+    },
+    {
+      "id": "charmer",
+      "name": "The Charmer",
+      "description": "Great first impression, now proving it.",
+      "illustration": "archetype-charmer"
+    },
+    {
+      "id": "planner",
+      "name": "The Planner",
+      "description": "Has the reservation before she has the evening.",
+      "illustration": "archetype-planner"
+    },
+    {
+      "id": "texter",
+      "name": "The Texter",
+      "description": "Great on the phone, quieter in person.",
+      "illustration": "archetype-texter"
+    },
+    {
+      "id": "comeback",
+      "name": "The Comeback",
+      "description": "Was off the roster. Is not any more.",
+      "illustration": "archetype-comeback"
+    },
+    {
+      "id": "newcomer",
+      "name": "The Newcomer",
+      "description": "First week on the roster.",
+      "illustration": "archetype-newcomer"
+    },
+    {
+      "id": "maybe",
+      "name": "The Maybe",
+      "description": "She has not decided, and that is allowed.",
+      "illustration": "archetype-maybe"
+    },
+    {
+      "id": "gone-quiet",
+      "name": "Gone Quiet",
+      "description": "No word this week. The roster keeps his place.",
+      "illustration": "archetype-gone-quiet"
+    }
   ],
-  "forbiddenTerms": ["safety", "red flag", "red flags", "rose", "roses", "ceremony", "villa", "mansion", "hometown", "bachelor", "bachelorette", "love island"]
+  "forbiddenTerms": [
+    "safety",
+    "red flag",
+    "red flags",
+    "rose",
+    "roses",
+    "ceremony",
+    "villa",
+    "mansion",
+    "hometown",
+    "bachelor",
+    "bachelorette",
+    "love island"
+  ]
 }

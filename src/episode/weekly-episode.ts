@@ -1,3 +1,4 @@
+import { EPISODE_COPY } from '../copy';
 import type { Mention, RosterStore, StoredEpisode, Week } from '../store/roster-store';
 import type { EpisodeProgress } from './path';
 import { buildEpisodeInput } from './standings';
@@ -39,7 +40,7 @@ export class EmptyCastError extends Error {
 
 export class EpisodeSaveError extends Error {
   constructor() {
-    super('The episode could not be saved on this phone. Try again.');
+    super(EPISODE_COPY.saveFailed);
     this.name = 'EpisodeSaveError';
   }
 }

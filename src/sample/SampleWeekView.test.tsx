@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { SAMPLE } from '../onboarding/copy';
+import { SAMPLE } from '../copy';
 import { SAMPLE_EPISODE } from './sample-episode';
 import { SampleWeekView } from './SampleWeekView';
 
@@ -10,7 +10,7 @@ describe('SampleWeekView', () => {
     render(<SampleWeekView onClose={onClose} />);
     expect(screen.getByText(SAMPLE.banner)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: SAMPLE_EPISODE.title })).toBeInTheDocument();
-    expect(screen.getByText(/^Deadlift Spotter skips Tuesday.*1\. Deadlift Spotter, holding/s)).toBeInTheDocument();
+    expect(screen.getByText(/^Deadlift Spotter ghosts Tuesday.*1\. Deadlift Spotter, holding/s)).toBeInTheDocument();
     expect(screen.getAllByText(SAMPLE_EPISODE.title)).toHaveLength(1);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getByText('Spreadsheet Queen')).toBeInTheDocument();

@@ -252,7 +252,7 @@ describe('useWeekNotes (goodparts-4h8f)', () => {
     await act(async () => {
       outcome = await result.current.add('Gym.');
     });
-    expect(outcome).toBe('That did not save. Try again.');
+    expect(outcome).toBe("That didn't save. Try again, babe.");
     expect(onError).toHaveBeenCalledWith(boom);
     expect(result.current.state.status).toBe('ready');
   });
@@ -295,6 +295,6 @@ describe('useWeekNotes (goodparts-4h8f)', () => {
     await act(async () => {
       outcome = await result.current.add('Too early.');
     });
-    expect(outcome).toBe('That did not save. Try again.');
+    expect(outcome).toBe("That didn't save. Try again, babe.");
   });
 });

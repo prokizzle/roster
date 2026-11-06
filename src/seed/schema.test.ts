@@ -48,7 +48,7 @@ describe('validateSeedPack', () => {
   });
 
   it('rejects a forbidden term anywhere in the copy, case-insensitively, as a whole word', () => {
-    expect(broken((p) => { p.episode.tone.push('Watch for Red Flags.'); })).toContain('$.episode.tone[7]');
+    expect(broken((p) => { p.episode.tone.push('Watch for Red Flags.'); })).toContain(`$.episode.tone[${pack.episode.tone.length}]`);
     expect(broken((p) => { p.archetypes[0].description = 'He got the rose.'; })).toContain('$.archetypes[0].description');
     expect(broken((p) => { p.nicknames.examples[0].note = 'Rosemary is a herb.'; })).toEqual([]);
     expect(broken((p) => { p.forbiddenTerms = []; })).toContain('$.forbiddenTerms');

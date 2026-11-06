@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../navigation/colors';
-import { SAMPLE } from '../onboarding/copy';
+import { SAMPLE } from '../copy';
 import { type SampleContent, sampleContent } from './sample-content';
 
 export interface SampleWeekViewProps {

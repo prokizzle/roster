@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { NOTES_COPY } from '../copy';
 import { colors } from '../navigation/colors';
 import { NOTE_MAX_CHARS, NOTE_MISSING_MESSAGE, type Note } from '../store/notes';
 import { dayLabel, weekLabel } from './dates';
@@ -49,14 +50,14 @@ function NoteRow({ note, confirming, busy, onEdit, onAskDelete, onConfirmDelete,
       <Text style={styles.body}>{note.text}</Text>
       {confirming ? (
         <View style={styles.actions}>
-          <Text style={styles.confirm}>Delete this note?</Text>
-          <Button label="Delete" onPress={onConfirmDelete} disabled={busy} quiet />
-          <Button label="Keep" onPress={onKeep} disabled={busy} quiet />
+          <Text style={styles.confirm}>{NOTES_COPY.confirmDelete}</Text>
+          <Button label={NOTES_COPY.delete} onPress={onConfirmDelete} disabled={busy} quiet />
+          <Button label={NOTES_COPY.keep} onPress={onKeep} disabled={busy} quiet />
         </View>
       ) : (
         <View style={styles.actions}>
-          <Button label="Edit" onPress={onEdit} disabled={busy} quiet />
-          <Button label="Delete" onPress={onAskDelete} disabled={busy} quiet />
+          <Button label={NOTES_COPY.edit} onPress={onEdit} disabled={busy} quiet />
+          <Button label={NOTES_COPY.delete} onPress={onAskDelete} disabled={busy} quiet />
         </View>
       )}
     </View>
@@ -85,8 +86,8 @@ export function NotesView({ state, keyboardOffset = 0, status, onAdd, onUpdate, 
   if (state.status === 'failed') {
     return (
       <View style={styles.center}>
-        <Text style={styles.body}>Your notes did not open.</Text>
-        <Button label="Try again" onPress={onRetry} />
+        <Text style={styles.body}>{NOTES_COPY.failedOpen}</Text>
+        <Button label={NOTES_COPY.tryAgain} onPress={onRetry} />
       </View>
     );
   }
@@ -133,11 +134,11 @@ export function NotesView({ state, keyboardOffset = 0, status, onAdd, onUpdate, 
     <KeyboardAvoidingView style={styles.root} behavior="padding" keyboardVerticalOffset={keyboardOffset}>
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" style={styles.title}>
-          This week
+          {NOTES_COPY.title}
         </Text>
         <Text style={styles.week}>{weekLabel(state.weekStartsOn)}</Text>
         {status}
-        {state.notes.length === 0 ? <Text style={styles.muted}>No notes yet this week.</Text> : null}
+        {state.notes.length === 0 ? <Text style={styles.muted}>{NOTES_COPY.empty}</Text> : null}
         {state.notes.map((note) => (
           <NoteRow
             key={note.id}
@@ -161,8 +162,8 @@ export function NotesView({ state, keyboardOffset = 0, status, onAdd, onUpdate, 
       </ScrollView>
       <View style={styles.composer}>
         <TextInput
-          accessibilityLabel={editing ? 'Edit note' : 'New note'}
-          placeholder="What happened? Type, or tap the keyboard’s microphone to dictate."
+          accessibilityLabel={editing ? NOTES_COPY.editNote : NOTES_COPY.newNote}
+          placeholder={NOTES_COPY.placeholder}
           placeholderTextColor={colors.muted}
           multiline
           maxLength={NOTE_MAX_CHARS}
@@ -177,8 +178,8 @@ export function NotesView({ state, keyboardOffset = 0, status, onAdd, onUpdate, 
           </Text>
         ) : null}
         <View style={styles.actions}>
-          <Button label={editing ? 'Save changes' : 'Save note'} onPress={save} disabled={empty || busy} />
-          {editing ? <Button label="Cancel" onPress={cancelEdit} disabled={busy} quiet /> : null}
+          <Button label={editing ? NOTES_COPY.saveChanges : NOTES_COPY.save} onPress={save} disabled={empty || busy} />
+          {editing ? <Button label={NOTES_COPY.cancel} onPress={cancelEdit} disabled={busy} quiet /> : null}
         </View>
       </View>
     </KeyboardAvoidingView>

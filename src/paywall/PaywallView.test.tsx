@@ -27,15 +27,15 @@ function props(over: Partial<PaywallViewProps> = {}): PaywallViewProps {
 describe('PaywallView', () => {
   it('shows the title, the body, both plans with store prices, annual preselected, and the legal line', () => {
     render(<PaywallView {...props()} />);
-    expect(screen.getByRole('heading', { name: 'Get every episode' })).toBeInTheDocument();
-    expect(screen.getByText(/Your notes, your roster and your nicknames stay free\./)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Babe. You need the episodes.' })).toBeInTheDocument();
+    expect(screen.getByText(/Notes, roster and nicknames are free, because I'm generous\./)).toBeInTheDocument();
     const annual = screen.getByRole('radio', { name: 'Annual · $29.99 a year · first week free' });
     const monthly = screen.getByRole('radio', { name: 'Monthly · $4.99 a month' });
     expect(annual).toHaveAttribute('aria-checked', 'true');
     expect(monthly).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByText(/Payment is charged to your Apple Account when you confirm\./)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start free week' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument();
+    expect(screen.getByText(/payment is charged to your Apple Account when you confirm\./)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start my free week' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: "Not now. I'm in denial." })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Restore Purchases' })).toBeInTheDocument();
   });
 
@@ -53,7 +53,7 @@ describe('PaywallView', () => {
   it('wires Not now, Restore and the two links', () => {
     const p = props();
     render(<PaywallView {...p} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    fireEvent.click(screen.getByRole('button', { name: "Not now. I'm in denial." }));
     fireEvent.click(screen.getByRole('button', { name: 'Restore Purchases' }));
     fireEvent.click(screen.getByRole('link', { name: 'Terms of Use' }));
     fireEvent.click(screen.getByRole('link', { name: 'Privacy Policy' }));
@@ -67,11 +67,11 @@ describe('PaywallView', () => {
     const loading = render(<PaywallView {...props({ offerings: { status: 'loading' } })} />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Restore Purchases' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Start free week' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start my free week' })).toBeNull();
     loading.unmount();
     const onRetry = vi.fn();
     render(<PaywallView {...props({ offerings: { status: 'error' }, onRetry })} />);
-    expect(screen.getByText('Couldn’t load prices from the App Store.')).toBeInTheDocument();
+    expect(screen.getByText("The App Store won't give me prices. Rude.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Restore Purchases' })).toBeInTheDocument();
@@ -82,16 +82,16 @@ describe('PaywallView', () => {
     expect(screen.getByRole('radio', { name: 'Annual · $29.99 a year' })).toBeInTheDocument();
     expect(screen.queryByText(/first week free/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Subscribe' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Start free week' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start my free week' })).toBeNull();
   });
 
   it('shows each notice', () => {
     const cases = {
-      restored: 'Roster Episodes restored.',
-      nothingToRestore: 'No purchases to restore on this Apple Account.',
-      purchaseFailed: 'The purchase didn’t go through. You haven’t been charged.',
-      restoreFailed: 'Couldn’t reach the App Store to restore. Try again.',
-      purchasePending: 'Waiting for approval from the App Store. The episodes unlock once it goes through.',
+      restored: 'Roster Episodes is back. Missed me?',
+      nothingToRestore: 'Nothing to restore on this Apple Account, babe.',
+      purchaseFailed: "That didn't go through, and you weren't charged. Breathe.",
+      restoreFailed: 'The App Store is ignoring us. Try again.',
+      purchasePending: "Waiting on the App Store's approval. The episodes unlock the second it goes through.",
     } as const;
     for (const [notice, text] of Object.entries(cases) as [keyof typeof cases, string][]) {
       const r = render(<PaywallView {...props({ notice })} />);
@@ -105,15 +105,15 @@ describe('PaywallView', () => {
   it('disables the buttons and shows progress while purchasing or restoring', () => {
     const p = props({ busy: 'purchasing' });
     render(<PaywallView {...p} />);
-    const primary = screen.getByRole('button', { name: 'Start free week' });
+    const primary = screen.getByRole('button', { name: 'Start my free week' });
     expect(primary).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(primary);
     fireEvent.click(screen.getByRole('button', { name: 'Restore Purchases' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    fireEvent.click(screen.getByRole('button', { name: "Not now. I'm in denial." }));
     expect(p.onPurchase).not.toHaveBeenCalled();
     expect(p.onRestore).not.toHaveBeenCalled();
     expect(p.onNotNow).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Not now' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: "Not now. I'm in denial." })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 });

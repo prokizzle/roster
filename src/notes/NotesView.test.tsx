@@ -36,7 +36,7 @@ describe('NotesView (goodparts-4h8f)', () => {
 
   it('retries when the notes did not open', () => {
     const props = setup({ status: 'failed' });
-    expect(screen.getByText('Your notes did not open.')).toBeInTheDocument();
+    expect(screen.getByText("Your notes wouldn't open. Rude.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(props.onRetry).toHaveBeenCalled();
   });
@@ -45,7 +45,7 @@ describe('NotesView (goodparts-4h8f)', () => {
     const props = setup(readyState([]));
     expect(screen.getByText('This week')).toBeInTheDocument();
     expect(screen.getByText('2–8 Nov')).toBeInTheDocument();
-    expect(screen.getByText('No notes yet this week.')).toBeInTheDocument();
+    expect(screen.getByText("No notes yet this week. I'm waiting.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save note' })).toHaveAttribute('aria-disabled', 'true');
     type('  ');
     await press('Save note');
@@ -61,10 +61,10 @@ describe('NotesView (goodparts-4h8f)', () => {
   });
 
   it('keeps the draft and shows the message when a save fails', async () => {
-    setup(readyState([]), { onAdd: vi.fn(async () => 'That did not save. Try again.') });
+    setup(readyState([]), { onAdd: vi.fn(async () => "That didn't save. Try again, babe.") });
     type('Gym.');
     await press('Save note');
-    expect(screen.getByRole('alert')).toHaveTextContent('That did not save. Try again.');
+    expect(screen.getByRole('alert')).toHaveTextContent("That didn't save. Try again, babe.");
     expect(input().value).toBe('Gym.');
   });
 
@@ -91,9 +91,9 @@ describe('NotesView (goodparts-4h8f)', () => {
   it('asks before deleting, and keeps the note on Keep', async () => {
     const props = setup(readyState([note('a', '2026-11-03', 'Coffee.')]));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(screen.getByText('Delete this note?')).toBeInTheDocument();
+    expect(screen.getByText('Delete this note? Gone for good.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
-    expect(screen.queryByText('Delete this note?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Delete this note? Gone for good.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await press('Delete');
     expect(props.onRemove).toHaveBeenCalledWith('a');
@@ -142,6 +142,6 @@ describe('NotesView (goodparts-4h8f)', () => {
     await press('Save note');
     expect(input()).not.toHaveAttribute('readonly');
     expect(input().value).toBe('Gym.');
-    expect(screen.getByRole('alert')).toHaveTextContent('That did not save. Try again.');
+    expect(screen.getByRole('alert')).toHaveTextContent("That didn't save. Try again, babe.");
   });
 });

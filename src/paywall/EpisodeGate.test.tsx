@@ -28,7 +28,7 @@ describe('EpisodeGate', () => {
     render(<EpisodeGate {...gateProps} model="checking" />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
     expect(screen.queryByText('the episode')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Get every episode' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Babe. You need the episodes.' })).toBeNull();
   });
 
   it('without Apple Intelligence shows that fallback at once, never the paywall or the entitlement spinner', () => {
@@ -42,7 +42,7 @@ describe('EpisodeGate', () => {
       const r = render(<EpisodeGate {...gateProps} model="unavailable" />);
       expect(screen.getByText('needs Apple Intelligence')).toBeInTheDocument();
       expect(screen.queryByRole('progressbar')).toBeNull();
-      expect(screen.queryByRole('heading', { name: 'Get every episode' })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Babe. You need the episodes.' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Restore Purchases' })).toBeNull();
       expect(screen.queryByText('the episode')).toBeNull();
       r.unmount();
@@ -53,20 +53,20 @@ describe('EpisodeGate', () => {
     entitlement.state = { status: 'loading', entitled: false };
     render(<EpisodeGate {...gateProps} />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Get every episode' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Babe. You need the episodes.' })).toBeNull();
     expect(screen.queryByText('the episode')).toBeNull();
   });
 
   it('shows the paywall without the entitlement, and the episode with it', () => {
     entitlement.state = { status: 'ready', entitled: false };
     const locked = render(<EpisodeGate {...gateProps} />);
-    expect(screen.getByRole('heading', { name: 'Get every episode' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Babe. You need the episodes.' })).toBeInTheDocument();
     expect(screen.queryByText('the episode')).toBeNull();
     locked.unmount();
     entitlement.state = { status: 'ready', entitled: true };
     render(<EpisodeGate {...gateProps} />);
     expect(screen.getByText('the episode')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Get every episode' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Babe. You need the episodes.' })).toBeNull();
   });
 
   it('stays locked, with Restore visible, when purchases are off or RevenueCat cannot be read', () => {
@@ -85,11 +85,11 @@ describe('EpisodeGate', () => {
   it('Not now folds the paywall to a locked note that reopens it', () => {
     entitlement.state = { status: 'ready', entitled: false };
     render(<EpisodeGate {...gateProps} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    fireEvent.click(screen.getByRole('button', { name: "Not now. I'm in denial." }));
     expect(screen.queryByRole('radio')).toBeNull();
-    expect(screen.getByText(/Your notes, your roster and your nicknames stay free\./)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Get every episode' }));
-    expect(screen.getByRole('heading', { name: 'Get every episode' })).toBeInTheDocument();
+    expect(screen.getByText(/Notes, roster and nicknames are free, because I'm generous\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Babe. You need the episodes.' }));
+    expect(screen.getByRole('heading', { name: 'Babe. You need the episodes.' })).toBeInTheDocument();
   });
 
   it('opens the Terms and Privacy links', () => {

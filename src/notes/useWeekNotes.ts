@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { NOTES_COPY } from '../copy';
 import { mondayOf } from '../episode/sample-week';
 import { type Note, NoteMissingError, NoteTextError } from '../store/notes';
 import type { RosterStore } from '../store/roster-store';
@@ -22,7 +23,7 @@ export interface UseWeekNotesOptions {
 /** What an add, edit or delete returns: null on success, else a message to show. */
 export type NoteActionResult = string | null;
 
-export const SAVE_FAILED = 'That did not save. Try again.';
+export const SAVE_FAILED = NOTES_COPY.saveFailed;
 
 /** How often an open Notes tab checks whether the week on screen has ended. A string compare. */
 export const WEEK_CHECK_MS = 60_000;

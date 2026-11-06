@@ -1,3 +1,4 @@
+import { EPISODE_COPY } from '../copy';
 import type { EpisodePath, StoredEpisode } from '../store/roster-store';
 import type { WeeklyEpisodeResult, WeeklyProgress } from './weekly-episode';
 
@@ -30,7 +31,6 @@ export type EpisodeEvent =
 
 export const INITIAL_EPISODE_STATE: EpisodeState = { status: 'idle' };
 
-const FALLBACK_MESSAGE = 'The episode could not be written. Try again in a moment.';
 
 export function reduceEpisodeState(_state: EpisodeState, event: EpisodeEvent): EpisodeState {
   switch (event.type) {
@@ -43,7 +43,7 @@ export function reduceEpisodeState(_state: EpisodeState, event: EpisodeEvent): E
     case 'failed':
       return {
         status: 'failed',
-        message: event.error instanceof Error && event.error.message ? event.error.message : FALLBACK_MESSAGE,
+        message: event.error instanceof Error && event.error.message ? event.error.message : EPISODE_COPY.failed,
         errorName: event.error instanceof Error ? event.error.name : null,
       };
     case 'noWeek':
@@ -51,16 +51,8 @@ export function reduceEpisodeState(_state: EpisodeState, event: EpisodeEvent): E
   }
 }
 
-const LABELS: Record<WeeklyProgress, string> = {
-  reading: 'Reading your week',
-  choosingPath: 'Picking where to write',
-  'writing:onDevice': 'Writing this week’s episode on your phone',
-  'writing:privateCloudCompute': 'Writing this week’s episode on Private Cloud Compute',
-  done: 'Done',
-};
-
 export function progressLabel(phase: WeeklyProgress): string {
-  return LABELS[phase];
+  return EPISODE_COPY.progress[phase];
 }
 
 const PATH_LABELS: Record<EpisodePath, string> = { onDevice: 'Written on your phone', privateCloudCompute: 'Written on Private Cloud Compute' };

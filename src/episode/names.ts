@@ -81,7 +81,9 @@ function spellings(term: string): string[] {
   return [...new Set([term, term.toLowerCase(), capitalised(term), term.toUpperCase()])];
 }
 
-const bounded = (alternatives: string[]): string => `(?<![\\p{L}\\p{N}])(?:${alternatives.join('|')})(?![\\p{L}\\p{N}])`;
+/** Only "n't" makes the match a different word: "Don't" is not Don. "Sam's", "Theo'll" and "Theo'd" still name the person. */
+const CONTRACTION = `(?!['’]t(?![\\p{L}\\p{N}]))`;
+const bounded = (alternatives: string[]): string => `(?<![\\p{L}\\p{N}])(?:${alternatives.join('|')})(?![\\p{L}\\p{N}])${CONTRACTION}`;
 
 /** Nicknames first and whole, then the names; Han names without boundaries, since CJK text has no spaces. */
 function pattern(terms: readonly NameTerm[], nicknames: readonly string[]): RegExp | null {

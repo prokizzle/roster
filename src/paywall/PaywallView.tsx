@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../navigation/colors';
-import { PAYWALL_COPY, type Plan, planLabel, primaryLabel } from './copy';
+import { PAYWALL_COPY, type Plan, planLabel, primaryLabel } from '../copy';
 import type { PaywallLink } from './links';
 import type { OfferingsState, PaywallBusy, PaywallNotice } from './usePaywall';
 

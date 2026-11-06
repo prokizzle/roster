@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../navigation/colors';
-import { SETTINGS } from '../onboarding/copy';
+import { SETTINGS } from '../copy';
 import { LinkButton, PrimaryButton } from '../ui/buttons';
 import { alertConfirmDelete, type ConfirmDelete } from './confirm';
 

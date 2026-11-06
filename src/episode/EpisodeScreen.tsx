@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Share } from 'react-native';
 import { availability, quotaUsage, respond } from '../../modules/foundation-models/src';
 import { isSampleWeekEnabled } from '../config/sample-week';
@@ -10,6 +10,8 @@ import { ModelUnavailableView } from '../onboarding/ModelUnavailableView';
 import { loadSeedPack } from '../seed';
 import { openAppStore } from '../store/app-store';
 import { EpisodeView } from './EpisodeView';
+import { runVoiceEval } from './eval/voice-eval';
+import { VoiceEvalPanel } from './eval/VoiceEvalPanel';
 import { localIsoDate, seedSampleWeek } from './sample-week';
 import { useRefreshAfterExtraction } from './useRefreshAfterExtraction';
 import { useWeeklyEpisode, type WeeklyEpisodeRunner } from './useWeeklyEpisode';
@@ -25,10 +27,13 @@ const run: WeeklyEpisodeRunner = (store, weekStartsOn, onProgress) =>
 /**
  * Only the `testflight` EAS profile sets this (eas.json); Expo inlines it at bundle time, so the
  * read has to be this literal. Production and preview bundles get undefined and never show the
- * QA "Write a sample week" action or the diagnostics line; every build has the read-only sample
- * week (src/sample/).
+ * QA "Write a sample week" action, the diagnostics line or the voice eval panel (decision 010);
+ * every build has the read-only sample week (src/sample/).
  */
 const sampleWeek = isSampleWeekEnabled(process.env.EXPO_PUBLIC_ROSTER_SAMPLE_WEEK);
+
+/** The twelve synthetic weeks through the on-device model on this phone (the eval never upgrades to PCC); the report is shared as text. */
+const runEval = (onWeek: (done: number, total: number) => void) => runVoiceEval({ pack: loadSeedPack(), respond, onWeek });
 
 export interface EpisodeUnavailableProps {
   onOpenSample(): void;
@@ -61,6 +66,8 @@ function WeeklyEpisodeContainer() {
   const share = useCallback((text: string) => {
     Share.share({ message: text }).catch(() => undefined);
   }, []);
-  return <EpisodeView state={state} onRetry={retry} onShare={share} onWriteSample={writeSample} diagnostics={sampleWeek} />;
+  // Outside EpisodeView, so a running eval survives the view switching between its states.
+  const footer = useMemo(() => (sampleWeek ? <VoiceEvalPanel run={runEval} share={share} /> : null), [share]);
+  return <EpisodeView state={state} onRetry={retry} onShare={share} onWriteSample={writeSample} diagnostics={sampleWeek} footer={footer} />;
 }
 

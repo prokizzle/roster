@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { MODEL_UNAVAILABLE, noteCountRecap } from '../onboarding/copy';
+import { MODEL_UNAVAILABLE, noteCountRecap } from '../copy';
 import { localIsoDate, mondayOf } from './sample-week';
 
 vi.mock('../store/app-store', () => ({
@@ -31,7 +31,15 @@ describe('EpisodeScreen', () => {
   it('opens the shared store and writes the week', async () => {
     const { openAppStore } = await import('../store/app-store');
     render(<EpisodeScreen />);
-    expect(screen.getByText('Opening your roster')).toBeInTheDocument();
+    expect(screen.getByText('Pulling up your roster, babe')).toBeInTheDocument();
     await waitFor(() => expect(openAppStore).toHaveBeenCalled());
+  });
+
+  it('renders neither the sample-week action nor the voice eval panel without the TestFlight flag', async () => {
+    delete process.env.EXPO_PUBLIC_ROSTER_SAMPLE_WEEK;
+    render(<EpisodeScreen />);
+    await waitFor(() => expect(screen.queryByRole('progressbar')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Run the voice eval' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Write a sample week' })).toBeNull();
   });
 });

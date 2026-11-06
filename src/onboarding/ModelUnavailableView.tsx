@@ -1,7 +1,7 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../navigation/colors';
 import { LinkButton, PrimaryButton } from '../ui/buttons';
-import { MODEL_UNAVAILABLE, noteCountRecap, READY } from './copy';
+import { MODEL_UNAVAILABLE, noteCountRecap, READY } from '../copy';
 
 export interface ModelUnavailableViewProps {
   onOpenSettings(): void;

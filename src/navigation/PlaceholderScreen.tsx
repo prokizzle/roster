@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { NAVIGATION_COPY } from '../copy';
 import { colors } from './colors';
 
 /**
@@ -11,7 +12,7 @@ export function PlaceholderScreen({ title }: { title: string }) {
       <Text accessibilityRole="header" style={styles.title}>
         {title}
       </Text>
-      <Text style={styles.body}>Not built yet.</Text>
+      <Text style={styles.body}>{NAVIGATION_COPY.notBuilt}</Text>
     </View>
   );
 }

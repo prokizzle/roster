@@ -89,6 +89,14 @@ describe('scrubStoredNames', () => {
     expect(scrubStoredNames('Sam called. sam again.', ppl).text).toBe('Spreadsheet called. Spreadsheet again.');
   });
 
+  it('leaves "Don\'t" alone when Don is a stored name, and still scrubs the possessive and the verbal contractions', () => {
+    const ppl = [{ id: 'a', knownAs: 'Don', nickname: 'Corner Office', firstName: 'Don', aliases: [] }];
+    expect(scrubStoredNames("Don't get comfortable. Don texted. Don's phone. Don’ll call, Don'd know, Don're late.", ppl).text).toBe(
+      "Don't get comfortable. Corner Office texted. Corner Office's phone. Corner Office’ll call, Corner Office'd know, Corner Office're late.",
+    );
+    expect(findStoredNames("Don't get comfortable.", ppl)).toEqual([]);
+  });
+
   it('treats straight and curly apostrophes as the same name', () => {
     const ppl = [{ id: 'a', knownAs: "O'Neil from upstairs", nickname: 'Upstairs', firstName: "O'Neil", aliases: [] }];
     expect(scrubStoredNames('O’Neil knocked.', ppl).text).toBe('Upstairs knocked.');
