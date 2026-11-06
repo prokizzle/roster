@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { ContentBlockedError, RateLimitedError } from '../../modules/foundation-models/src/errors';
+import { ContentBlockedError, ContextSizeExceededError, RateLimitedError } from '../../modules/foundation-models/src/errors';
 import type { Availability, RespondRequest, RespondResult } from '../../modules/foundation-models/src/types';
 import { openRosterStore, type RosterStore } from '../store/roster-store';
 import { sharedStore } from '../store/shared-store';
@@ -92,6 +92,57 @@ describe('createExtractionRunner (goodparts-vj8u)', () => {
     await model.runner.request();
     expect(model.runner.getState()).toMatchObject({ kind: 'failed', reason: 'model' });
     expect(model.reportError).not.toHaveBeenCalled();
+    const tooLong = await setup({ respond: okRespond(() => new ContextSizeExceededError('too big')) });
+    await tooLong.runner.request();
+    expect(tooLong.runner.getState()).toMatchObject({ kind: 'failed', reason: 'tooLong' });
+    expect(tooLong.reportError).not.toHaveBeenCalled();
+  });
+
+  it('shows a retryable reason, not tooLong, when one week is too long and another was refused', async () => {
+    const { store } = await setup();
+    const other = await store.upsertWeek('2026-11-09');
+    await store.addNote(other.id, '2026-11-10', 'Rhea at dinner.');
+    const mixed = createExtractionRunner({
+      store: sharedStore(async () => store, async () => {}),
+      respond: (async (req: RespondRequest) => {
+        if (req.prompt.includes('Rhea')) throw new ContentBlockedError('refusal', 'no');
+        throw new ContextSizeExceededError('too big');
+      }) as Respond,
+      availability: available,
+      nicknameExamples: () => [],
+      reportError: vi.fn(),
+    });
+    await mixed.request();
+    expect(mixed.getState()).toMatchObject({ kind: 'failed', reason: 'blocked' });
+  });
+
+  it('keeps each failed week\'s reason across requests, so a later tooLong week never hides an older retry', async () => {
+    const { store } = await setup();
+    const tooLongNow = { on: false };
+    const runner = createExtractionRunner({
+      store: sharedStore(async () => store, async () => {}),
+      respond: (async () => {
+        if (tooLongNow.on) throw new ContextSizeExceededError('too big');
+        throw new ContentBlockedError('refusal', 'no');
+      }) as Respond,
+      availability: available,
+      nicknameExamples: () => [],
+      reportError: vi.fn(),
+    });
+    await runner.request();
+    expect(runner.getState()).toMatchObject({ kind: 'failed', reason: 'blocked' });
+    tooLongNow.on = true;
+    const next = await store.upsertWeek('2026-11-09');
+    await store.addNote(next.id, '2026-11-10', 'Rhea at dinner.');
+    await runner.request();
+    expect(runner.getState()).toMatchObject({ kind: 'failed', reason: 'blocked' });
+  });
+
+  it('keeps a lone tooLong week tooLong on a request that changes nothing', async () => {
+    const { runner } = await setup({ respond: okRespond(() => new ContextSizeExceededError('too big')) });
+    await runner.request();
+    await runner.request();
+    expect(runner.getState()).toMatchObject({ kind: 'failed', reason: 'tooLong' });
   });
 
   it('retries failed weeks on retry() and clears the failure', async () => {

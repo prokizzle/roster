@@ -8,6 +8,14 @@ export interface ExtractionStatusProps {
   onRetry(): void;
 }
 
+/** A week too long to read fails the same way every time: no "Try again" (goodparts-kzmx). */
+const RETRYABLE: Record<Extract<ExtractionState, { kind: 'failed' }>['reason'], boolean> = {
+  blocked: true,
+  model: true,
+  error: true,
+  tooLong: false,
+};
+
 const runningText = (state: Extract<ExtractionState, { kind: 'running' }>): string =>
   state.total > 1 ? EXTRACTION_COPY.progress(state.done, state.total) : EXTRACTION_COPY.running;
 
@@ -25,9 +33,11 @@ export function ExtractionStatus({ state, onRetry }: ExtractionStatusProps) {
   return (
     <View style={styles.bar} accessibilityLiveRegion="polite">
       <Text style={[styles.text, styles.failed]}>{EXTRACTION_COPY[state.reason]}</Text>
-      <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}>
-        <Text style={styles.retryLabel}>{EXTRACTION_COPY.tryAgain}</Text>
-      </Pressable>
+      {RETRYABLE[state.reason] ? (
+        <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}>
+          <Text style={styles.retryLabel}>{EXTRACTION_COPY.tryAgain}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

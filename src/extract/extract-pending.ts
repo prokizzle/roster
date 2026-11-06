@@ -1,7 +1,7 @@
 import { ContentBlockedError, FoundationModelsError } from '../../modules/foundation-models/src/errors';
-import { weekNotesText } from '../store/notes';
 import type { NewMention, RosterStore, Week } from '../store/roster-store';
-import { type ExtractDeps, extractWeek, type WeekExtraction } from './extract-week';
+import { extractNotes, WeekTooLongError } from './chunked';
+import type { ExtractDeps, WeekExtraction } from './extract-week';
 
 /**
  * Runs extraction over every week whose notes changed since it was last read (goodparts-vj8u).
@@ -13,8 +13,11 @@ import { type ExtractDeps, extractWeek, type WeekExtraction } from './extract-we
  * the week stays pending until the final conditional mark, so an interrupted run is redone.
  */
 
-/** Why a week failed, for the visible state: a guardrail or refusal, or any other model error. */
-export type FailureReason = 'blocked' | 'model';
+/**
+ * Why a week failed, for the visible state: a guardrail or refusal, a week the model cannot hold
+ * even in pieces (goodparts-kzmx), or any other model error.
+ */
+export type FailureReason = 'blocked' | 'tooLong' | 'model';
 
 export interface WeekFailure {
   weekStartsOn: string;
@@ -77,14 +80,15 @@ export async function persistWeekExtraction(
 
 const failureReason = (error: unknown): FailureReason | null => {
   if (error instanceof ContentBlockedError) return 'blocked';
+  if (error instanceof WeekTooLongError) return 'tooLong';
   if (error instanceof FoundationModelsError) return 'model';
   return null;
 };
 
 async function extractOnce(store: RosterStore, week: Week, deps: PendingDeps): Promise<WeekOutcome | 'changed'> {
   const revision = await store.weekRevision(week.id);
-  const text = weekNotesText(await store.notesForWeek(week.id));
-  if (text.length === 0) {
+  const notes = await store.notesForWeek(week.id);
+  if (notes.length === 0) {
     // A week with no notes (just opened, or its last note deleted) loses its mentions but stays
     // pending: marked extracted, it would become the latest week and hide the last real episode.
     // When it had mentions, its episode was written from notes that are gone, and goes with them.
@@ -102,7 +106,8 @@ async function extractOnce(store: RosterStore, week: Week, deps: PendingDeps): P
   }
   let extraction: WeekExtraction;
   try {
-    extraction = await extractWeek(text, await store.listPeople(), deps);
+    // In chunks the on-device context window can hold; the stored notes are never changed.
+    extraction = await extractNotes(notes, await store.listPeople(), deps);
   } catch (error) {
     const reason = failureReason(error);
     if (reason === null) throw error;

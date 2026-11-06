@@ -12,8 +12,16 @@ nightly BGProcessingTask (decision 002) had no handler.
   pending week, oldest first. A note save, the app shell opening, each return to the foreground
   and the nightly task all ask it. One run at a time: a request made while one runs makes it run
   once more, so a note saved mid-run is read.
-- A week re-extracts from all its notes (`weekNotesText(notesForWeek)`), and its mentions are
-  replaced, not added to. People found in an earlier run are linked by the roster as it stands.
+- A week re-extracts from all its notes, and its mentions are replaced, not added to. People found
+  in an earlier run are linked by the roster as it stands.
+- The notes are read in chunks of whole notes (`src/extract/chunked.ts`, goodparts-kzmx), since a
+  week of capped notes can still exceed the on-device context window. A chunk that overflows is
+  split; a single note that overflows is shortened for the model only, never in the store, down
+  to `MIN_NOTE_CHARS`. Every chunk links against the stored roster only; its new people join the
+  week's by the strict folding one call uses (`new-people.ts`), so "Theo" twice is one person and
+  "Sam from work" and "Sam from the gym" stay two. A week that cannot fit even one shortened note
+  fails as `tooLong`, with no "Try again": a retry would fail the same way, and editing its notes
+  reopens it. When other weeks failed for a reason a retry can fix, theirs is the reason shown.
 - Store migration 4 adds `weeks.revision`, bumped by each note trigger. A week is marked
   extracted only at the revision its notes were read at, so a save during a run keeps it pending
   and it is read again (three tries, then the next run). The writes are not one transaction; the

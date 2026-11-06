@@ -80,6 +80,7 @@ export const ERROR_CLASSES: ReadonlySet<string> = new Set([
   'NicknameError',
   'PersonMissingError',
   'PickKindError',
+  'WeekTooLongError',
 ]);
 
 const STAGES: ReadonlySet<string> = new Set(ROSTER_STAGES);

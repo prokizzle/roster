@@ -42,6 +42,7 @@ describe('extract and store stay off the network', () => {
       'src/episode/EpisodeScreen.tsx',
       'src/episode/write-episode.ts',
       'src/extract/app-extraction.ts',
+      'src/extract/chunked.ts',
       'src/extract/extract-pending.ts',
       'src/store/local-store.ts',
     ]);

@@ -27,4 +27,10 @@ describe('ExtractionStatus (goodparts-vj8u)', () => {
     fireEvent.click(screen.getByRole('button', { name: EXTRACTION_COPY.tryAgain }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
+
+  it('says a week is too long to read and offers no retry, since one would fail the same way (goodparts-kzmx)', () => {
+    render(<ExtractionStatus state={{ kind: 'failed', reason: 'tooLong', extractedRuns: 0 }} onRetry={vi.fn()} />);
+    expect(screen.getByText(EXTRACTION_COPY.tooLong)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { ContentBlockedError, RateLimitedError } from '../../modules/foundation-models/src/errors';
+import { ContentBlockedError, ContextSizeExceededError, RateLimitedError } from '../../modules/foundation-models/src/errors';
+import { NOTE_MAX_CHARS } from '../store/notes';
 import type { RespondRequest, RespondResult } from '../../modules/foundation-models/src/types';
 import { openRosterStore, type RosterStore } from '../store/roster-store';
 import { nodeSqliteDriver } from '../store/test/node-sqlite-driver';
@@ -220,5 +221,27 @@ describe('extractPendingWeeks (goodparts-vj8u)', () => {
     const { respond } = namesRespond({ throwOn: () => new TypeError('bug') });
     await expect(extractPendingWeeks(store, { respond, nicknameExamples: [] })).rejects.toThrow('bug');
     expect(await statusOf(store, '2026-11-02')).toBe('pending');
+  });
+
+  it('extracts a synthetic week too long for one model call, in pieces, keeping every note (goodparts-kzmx)', async () => {
+    const store = await freshStore();
+    const pad = (name: string) => `${name} again. ${'Long day, long talk, nothing new. '.repeat(60)}`.slice(0, NOTE_MAX_CHARS);
+    const week = await weekWithNotes(store, '2026-11-02', pad('Rhea'), pad('Theo'), pad('Devon'), pad('Theo'), pad('Marcus'));
+    const stored = (await store.notesForWeek(week.id)).map((n) => n.text);
+    const { respond } = namesRespond({ throwOn: (p) => (p.length > 4500 ? new ContextSizeExceededError('too big') : null) });
+    const out = await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    expect(out.extracted).toEqual(['2026-11-02']);
+    expect((await store.listPeople()).map((p) => p.knownAs).sort()).toEqual(['Devon', 'Marcus', 'Rhea', 'Theo']);
+    expect((await store.mentionsForWeek(week.id)).filter((m) => m.label === 'Theo')).toHaveLength(2);
+    expect((await store.notesForWeek(week.id)).map((n) => n.text)).toEqual(stored);
+  });
+
+  it('fails a week the model cannot hold even one shortened note of, as tooLong (goodparts-kzmx)', async () => {
+    const store = await freshStore();
+    await weekWithNotes(store, '2026-11-02', 'Theo. '.repeat(300));
+    const { respond } = namesRespond({ throwOn: () => new ContextSizeExceededError('too big') });
+    const out = await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    expect(out.failed).toEqual([{ weekStartsOn: '2026-11-02', reason: 'tooLong' }]);
+    expect(await statusOf(store, '2026-11-02')).toBe('failed');
   });
 });

@@ -58,11 +58,22 @@ interface RunOptions {
 const COMPLETED: NightlyHandlerResult = 'completed';
 const failedResult = (reason: ExtractionFailure): NightlyHandlerResult => ({ outcome: 'failed', detail: reason });
 
-/** A model failure outranks a refusal: "Try again" can fix it, and either way the week is failed. */
-const summaryReason = (summary: PendingRunSummary): FailureReason | null => {
-  if (summary.failed.length === 0) return null;
-  return summary.failed.some((f) => f.reason === 'model') ? 'model' : 'blocked';
-};
+/**
+ * The reason shown when several weeks failed: the ones "Try again" can help first (a model
+ * failure, then a refusal), then a week too long to read, which shows no "Try again" and so must
+ * never hide the retry other weeks need.
+ */
+const REASON_ORDER: readonly FailureReason[] = ['model', 'blocked', 'tooLong'];
+
+/**
+ * Why each still-failed week failed, across runs: a request skips failed weeks, so this run's
+ * summary alone cannot say what an older failure was. A week failed before this launch has no
+ * remembered reason and counts as `model`, which offers "Try again" (a retry then names it).
+ */
+function failedReason(known: ReadonlyMap<string, FailureReason>, failedWeeks: readonly string[]): FailureReason | null {
+  const reasons = failedWeeks.map((startsOn) => known.get(startsOn) ?? 'model');
+  return REASON_ORDER.find((reason) => reasons.includes(reason)) ?? null;
+}
 
 /**
  * One run at a time over `runOnce`. A request made while one runs makes it go round once more.
@@ -110,7 +121,7 @@ function singleFlight(runOnce: (options: RunOptions) => Promise<NightlyHandlerRe
 
 export function createExtractionRunner(deps: ExtractionRunnerDeps): ExtractionRunner {
   let state: ExtractionState = { kind: 'idle', extractedRuns: 0 };
-  let lastReason: FailureReason = 'model';
+  let reasons = new Map<string, FailureReason>();
   const listeners = new Set<() => void>();
 
   const setState = (next: ExtractionState): void => {
@@ -132,16 +143,17 @@ export function createExtractionRunner(deps: ExtractionRunnerDeps): ExtractionRu
   };
 
   const finish = async (store: RosterStore, summary: PendingRunSummary, extractedRuns: number): Promise<NightlyHandlerResult> => {
-    const reason = summaryReason(summary);
-    if (reason !== null) lastReason = reason;
-    // A week that failed in an earlier run and was not retried this time is still failed.
-    const stillFailed = reason !== null || (await store.listWeeks()).some((w) => w.status === 'failed');
-    if (!stillFailed) {
+    // The store decides which weeks are still failed; this run's failures update their reasons.
+    const failedWeeks = (await store.listWeeks()).filter((w) => w.status === 'failed').map((w) => w.startsOn);
+    const updated = new Map([...reasons, ...summary.failed.map((f) => [f.weekStartsOn, f.reason] as const)]);
+    reasons = new Map(failedWeeks.flatMap((startsOn) => (updated.has(startsOn) ? [[startsOn, updated.get(startsOn) as FailureReason] as const] : [])));
+    const reason = failedReason(reasons, failedWeeks);
+    if (reason === null) {
       setState({ kind: 'idle', extractedRuns });
       return COMPLETED;
     }
-    setState({ kind: 'failed', reason: reason ?? lastReason, extractedRuns });
-    return failedResult(reason ?? lastReason);
+    setState({ kind: 'failed', reason, extractedRuns });
+    return failedResult(reason);
   };
 
   const runOnce = async (options: RunOptions): Promise<NightlyHandlerResult> => {
