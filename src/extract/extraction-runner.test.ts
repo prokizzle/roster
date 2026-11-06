@@ -55,6 +55,19 @@ describe('createExtractionRunner (goodparts-vj8u)', () => {
     expect(await status(store)).toBe('extracted');
   });
 
+  it('counts a run that cleared a deleted week’s mentions as a change, and a fresh empty week as none (goodparts-tyaw)', async () => {
+    const { store, week, runner } = await setup();
+    await runner.request();
+    expect(runner.getState()).toEqual({ kind: 'idle', extractedRuns: 1 });
+    await store.upsertWeek('2026-11-09');
+    await runner.request();
+    expect(runner.getState()).toEqual({ kind: 'idle', extractedRuns: 1 });
+    const [note] = await store.notesForWeek(week.id);
+    await store.removeNote(note.id);
+    await runner.request();
+    expect(runner.getState()).toEqual({ kind: 'idle', extractedRuns: 2 });
+  });
+
   it('joins a request made while running and runs once more after it, so a save mid-run is read', async () => {
     let calls = 0;
     const { store, week, runner } = await setup({
@@ -88,6 +101,20 @@ describe('createExtractionRunner (goodparts-vj8u)', () => {
     fail = false;
     await runner.retry();
     expect(runner.getState()).toEqual({ kind: 'idle', extractedRuns: 1 });
+  });
+
+  it('publishes a cleared week even when a later week throws, so a mounted tab still drops its story (goodparts-tyaw)', async () => {
+    let calls = 0;
+    const { store, week, runner } = await setup({ respond: okRespond(() => (++calls > 2 ? new TypeError('bug') : null)) });
+    await runner.request();
+    expect(runner.getState()).toEqual({ kind: 'idle', extractedRuns: 1 });
+    const [note] = await store.notesForWeek(week.id);
+    await store.removeNote(note.id);
+    const later = await store.upsertWeek('2026-11-09');
+    await store.addNote(later.id, '2026-11-10', 'Rhea texted.');
+    await runner.request();
+    expect(runner.getState()).toEqual({ kind: 'failed', reason: 'error', extractedRuns: 2 });
+    expect(await store.episodeForWeek(week.id)).toBeNull();
   });
 
   it('reports an unexpected error and shows it as failed, without throwing', async () => {

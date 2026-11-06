@@ -20,7 +20,14 @@ nightly BGProcessingTask (decision 002) had no handler.
   week stays pending until the last, conditional mark, so an interrupted run is redone.
 - A week with no notes (a new week just opened, or its last note deleted) loses its mentions and
   stays pending, with no model call. Marked extracted, it would become the latest week and hide
-  the last real episode.
+  the last real episode. When it still had mentions, its stored episode was written from notes
+  that are gone and is deleted with them, and the run counts as a roster change
+  (`PendingRunSummary.cleared`, `extractedRuns`), so a mounted Episode tab rewrites and drops the
+  stale episode and its share (goodparts-tyaw). The episode goes before the mentions, and a week
+  left with an episode but no mentions still clears, so a cleanup cut short finishes on the next
+  run. The change is counted as the run goes (`PendingDeps.onChange`), so a run that throws on a
+  later week still publishes it. A fresh rollover week, empty from the start, changes nothing and
+  publishes nothing.
 - Extraction runs on the on-device model only, and not at all while it is unavailable: the notes
   wait, pending, behind the Episode tab's fallback (decision 008).
 - A guardrail violation or refusal (`ContentBlockedError`) marks the week failed and shows

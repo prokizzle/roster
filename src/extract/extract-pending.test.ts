@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ContentBlockedError, RateLimitedError } from '../../modules/foundation-models/src/errors';
 import type { RespondRequest, RespondResult } from '../../modules/foundation-models/src/types';
 import { openRosterStore, type RosterStore } from '../store/roster-store';
@@ -44,6 +44,55 @@ async function weekWithNotes(store: RosterStore, startsOn: string, ...texts: str
 const statusOf = async (store: RosterStore, startsOn: string) => (await store.listWeeks()).find((w) => w.startsOn === startsOn)?.status;
 
 describe('extractPendingWeeks (goodparts-vj8u)', () => {
+  it('clears a deleted week’s mentions and stored episode and reports it; a fresh empty week is a no-op (goodparts-tyaw)', async () => {
+    const store = await freshStore();
+    const week = await weekWithNotes(store, '2026-11-02', 'Gym with Theo.');
+    const { respond } = namesRespond();
+    await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    await store.saveEpisode(week.id, { title: 'Spotter Season', text: 'Spotter Season\n\nTheo Nickname moved up.', path: 'onDevice' });
+    const [note] = await store.notesForWeek(week.id);
+    await store.removeNote(note.id);
+    const fresh = await store.upsertWeek('2026-11-09');
+
+    const summary = await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+
+    expect(summary.empty).toEqual(['2026-11-02', '2026-11-09']);
+    expect(summary.cleared).toEqual(['2026-11-02']);
+    expect(await store.mentionsForWeek(week.id)).toEqual([]);
+    expect(await store.episodeForWeek(week.id)).toBeNull();
+    expect(await statusOf(store, '2026-11-02')).toBe('pending');
+    expect(await store.mentionsForWeek(fresh.id)).toEqual([]);
+  });
+
+  it('clears a week left with an episode but no mentions, so an interrupted cleanup finishes next run (goodparts-tyaw)', async () => {
+    const store = await freshStore();
+    const week = await store.upsertWeek('2026-11-02');
+    await store.saveEpisode(week.id, { title: 'Spotter Season', text: 'Spotter Season\n\nTheo Nickname moved up.', path: 'onDevice' });
+    const { respond } = namesRespond();
+
+    const summary = await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+
+    expect(summary.cleared).toEqual(['2026-11-02']);
+    expect(await store.episodeForWeek(week.id)).toBeNull();
+  });
+
+  it('reports the cleared week once its episode is gone, even if clearing the mentions then throws (goodparts-tyaw)', async () => {
+    const store = await freshStore();
+    const week = await weekWithNotes(store, '2026-11-02', 'Gym with Theo.');
+    const { respond } = namesRespond();
+    await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    await store.saveEpisode(week.id, { title: 'Spotter Season', text: 'Spotter Season\n\nTheo Nickname moved up.', path: 'onDevice' });
+    const [note] = await store.notesForWeek(week.id);
+    await store.removeNote(note.id);
+    const broken: RosterStore = { ...store, replaceMentions: async () => { throw new TypeError('disk'); } };
+    const onChange = vi.fn();
+
+    await expect(extractPendingWeeks(broken, { respond, nicknameExamples: [], onChange })).rejects.toThrow('disk');
+
+    expect(onChange).toHaveBeenCalledWith('2026-11-02');
+    expect(await store.episodeForWeek(week.id)).toBeNull();
+  });
+
   it('extracts a pending week from its notes and links new people to new roster rows', async () => {
     const store = await freshStore();
     const week = await weekWithNotes(store, '2026-11-02', 'Gym with Theo.', 'Rhea texted.');

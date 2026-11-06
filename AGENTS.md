@@ -87,8 +87,10 @@ analytics client (`no-network.test.ts`). `extract-week.fixture.test.ts` replays 
 outputs for five synthetic weeks; decision 004 records what was measured and what is stubbed.
 `extraction-runner.ts` (goodparts-vj8u, decision 009) runs it over every pending week on each note
 save, app open, return to the foreground and nightly task, single-flight on the shared store;
-`weeks.revision` (migration 4) keeps a week saved mid-run pending. Its status line copy is in
-`src/extract/copy.ts`.
+`weeks.revision` (migration 4) keeps a week saved mid-run pending. A pending week with no notes
+left but with mentions is cleared, its stored episode deleted, and the run counts in `extractedRuns`
+so a mounted Episode tab rewrites (goodparts-tyaw); an always-empty week changes nothing. Its status
+line copy is in `src/extract/copy.ts`.
 
 ## The weekly episode (goodparts-0pp)
 `src/episode/` writes the latest extracted week's episode from the structured roster only

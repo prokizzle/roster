@@ -29,6 +29,11 @@ export interface PendingRunSummary {
   deferred: string[];
   /** Weeks with no notes: mentions cleared, left pending, never shown as an episode. */
   empty: string[];
+  /**
+   * The empty weeks that still had mentions, so the roster changed: a week whose last note was
+   * deleted (goodparts-tyaw). A week that was always empty, such as a fresh rollover, is not here.
+   */
+  cleared: string[];
   /** True when the signal stopped the run before every week was handled. */
   stopped: boolean;
 }
@@ -40,12 +45,18 @@ export interface PendingDeps extends ExtractDeps {
   includeFailed?: boolean;
   /** Called before each week, with how many are done and how many there are. */
   onProgress?: (done: number, total: number) => void;
+  /**
+   * Called as soon as a week is extracted or cleared, so a run that throws on a later week still
+   * reports the changes it made (goodparts-tyaw). The summary carries the same weeks when the run
+   * completes.
+   */
+  onChange?: (weekStartsOn: string) => void;
 }
 
 /** Reads of a week whose notes change mid-run, before it is left pending for the next run. */
 export const MAX_ATTEMPTS_PER_WEEK = 3;
 
-type WeekOutcome = { kind: 'extracted' } | { kind: 'failed'; reason: FailureReason } | { kind: 'deferred' } | { kind: 'empty' };
+type WeekOutcome = { kind: 'extracted' } | { kind: 'failed'; reason: FailureReason } | { kind: 'deferred' } | { kind: 'empty'; cleared: boolean };
 
 /** The extraction's mentions, with each new person stored and linked to their new row. */
 export async function persistWeekExtraction(
@@ -76,8 +87,18 @@ async function extractOnce(store: RosterStore, week: Week, deps: PendingDeps): P
   if (text.length === 0) {
     // A week with no notes (just opened, or its last note deleted) loses its mentions but stays
     // pending: marked extracted, it would become the latest week and hide the last real episode.
+    // When it had mentions, its episode was written from notes that are gone, and goes with them.
+    // Episode first: the mentions are what makes the next run redo both if this one is cut short.
+    // An episode with no mentions is such a cut-short cleanup, and clears too.
+    const hadMentions = (await store.mentionsForWeek(week.id)).length > 0;
+    const cleared = hadMentions || (await store.episodeForWeek(week.id)) !== null;
+    if (!cleared) return { kind: 'empty', cleared };
+    await store.deleteEpisode(week.id);
+    // Reported here, not after the loop's bookkeeping: the roster has changed once the episode
+    // is gone, whether or not the mentions clear gets to finish.
+    deps.onChange?.(week.startsOn);
     await store.replaceMentions(week.id, []);
-    return { kind: 'empty' };
+    return { kind: 'empty', cleared };
   }
   let extraction: WeekExtraction;
   try {
@@ -103,15 +124,19 @@ async function extractOneWeek(store: RosterStore, week: Week, deps: PendingDeps)
 export async function extractPendingWeeks(store: RosterStore, deps: PendingDeps): Promise<PendingRunSummary> {
   const wanted = (w: Week) => w.status === 'pending' || (deps.includeFailed === true && w.status === 'failed');
   const weeks = (await store.listWeeks()).filter(wanted).sort((a, b) => a.startsOn.localeCompare(b.startsOn));
-  const summary: PendingRunSummary = { extracted: [], failed: [], deferred: [], empty: [], stopped: false };
+  const summary: PendingRunSummary = { extracted: [], failed: [], deferred: [], empty: [], cleared: [], stopped: false };
   for (const [done, week] of weeks.entries()) {
     if (deps.signal?.aborted) return { ...summary, stopped: true };
     deps.onProgress?.(done, weeks.length);
     const outcome = await extractOneWeek(store, week, deps);
-    if (outcome.kind === 'extracted') summary.extracted.push(week.startsOn);
-    else if (outcome.kind === 'failed') summary.failed.push({ weekStartsOn: week.startsOn, reason: outcome.reason });
-    else if (outcome.kind === 'empty') summary.empty.push(week.startsOn);
-    else summary.deferred.push(week.startsOn);
+    if (outcome.kind === 'extracted') {
+      summary.extracted.push(week.startsOn);
+      deps.onChange?.(week.startsOn);
+    } else if (outcome.kind === 'failed') summary.failed.push({ weekStartsOn: week.startsOn, reason: outcome.reason });
+    else if (outcome.kind === 'empty') {
+      summary.empty.push(week.startsOn);
+      if (outcome.cleared) summary.cleared.push(week.startsOn);
+    } else summary.deferred.push(week.startsOn);
   }
   return summary;
 }

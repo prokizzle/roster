@@ -24,5 +24,8 @@ export function episodeQueries(driver: SqlDriver, now: () => string) {
       const r = rows[0];
       return { weekId: r.week_id, title: r.title, text: r.text, path: r.path, writtenAt: r.written_at };
     },
+    async deleteEpisode(weekId: string): Promise<void> {
+      await driver.run('DELETE FROM episodes WHERE week_id = ?', [weekId]);
+    },
   };
 }

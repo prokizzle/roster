@@ -85,6 +85,8 @@ export interface RosterStore {
   /** Writes or replaces the week's episode. */
   saveEpisode(weekId: string, episode: NewEpisode): Promise<void>;
   episodeForWeek(weekId: string): Promise<StoredEpisode | null>;
+  /** Removes the week's episode, if any: its last note was deleted, so its story goes too (goodparts-tyaw). */
+  deleteEpisode(weekId: string): Promise<void>;
   /** Adds a note to a week (trimmed; NoteTextError when empty or too long) and reopens the week. */
   addNote(weekId: string, writtenOn: string, text: string): Promise<Note>;
   updateNote(noteId: string, text: string): Promise<void>;

@@ -18,6 +18,12 @@ import type { Respond } from './extract-week';
 /** `error` is anything that is not the model's: a store failure or a bug. It is reported. */
 export type ExtractionFailure = FailureReason | 'error';
 
+/**
+ * `extractedRuns` counts the runs that changed what an episode reads: a week stored, or a deleted
+ * week's mentions cleared (goodparts-tyaw). The Episode tab rewrites when it moves; a run that
+ * only found a fresh empty week leaves it where it was.
+ */
+
 export type ExtractionState =
   | { kind: 'idle'; extractedRuns: number }
   | { kind: 'running'; done: number; total: number; extractedRuns: number }
@@ -125,8 +131,7 @@ export function createExtractionRunner(deps: ExtractionRunnerDeps): ExtractionRu
     }
   };
 
-  const finish = async (store: RosterStore, summary: PendingRunSummary): Promise<NightlyHandlerResult> => {
-    const extractedRuns = state.extractedRuns + (summary.extracted.length > 0 ? 1 : 0);
+  const finish = async (store: RosterStore, summary: PendingRunSummary, extractedRuns: number): Promise<NightlyHandlerResult> => {
     const reason = summaryReason(summary);
     if (reason !== null) lastReason = reason;
     // A week that failed in an earlier run and was not retried this time is still failed.
@@ -141,6 +146,10 @@ export function createExtractionRunner(deps: ExtractionRunnerDeps): ExtractionRu
 
   const runOnce = async (options: RunOptions): Promise<NightlyHandlerResult> => {
     let store: RosterStore | undefined;
+    // Counted as the run goes, not from its summary: a run that throws on a later week has still
+    // changed the roster, and a mounted Episode tab must hear about it (goodparts-tyaw).
+    let changed = false;
+    const extractedRuns = () => state.extractedRuns + (changed ? 1 : 0);
     try {
       store = await deps.store.open();
       // Unavailable is the Episode tab's state to show (goodparts-fzhh); the notes wait, pending.
@@ -155,15 +164,18 @@ export function createExtractionRunner(deps: ExtractionRunnerDeps): ExtractionRu
         includeFailed: options.includeFailed,
         signal: options.signal,
         onProgress: (done, total) => setState({ kind: 'running', done, total, extractedRuns: state.extractedRuns }),
+        onChange: () => {
+          changed = true;
+        },
       });
-      return await finish(store, summary);
+      return await finish(store, summary, extractedRuns());
     } catch (error) {
       if (await wasReset(error, store)) {
         idle();
         return COMPLETED;
       }
       deps.reportError(error);
-      setState({ kind: 'failed', reason: 'error', extractedRuns: state.extractedRuns });
+      setState({ kind: 'failed', reason: 'error', extractedRuns: extractedRuns() });
       return failedResult('error');
     }
   };
