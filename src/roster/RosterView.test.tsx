@@ -146,6 +146,19 @@ describe('RosterView (goodparts-xc4g)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(ROSTER.saveFailed);
   });
 
+  it('a rename on a removed person keeps personMissing visible on the list after the reload (goodparts-4sff)', async () => {
+    const { props, rerender } = setup(ready([person('a'), person('b')]), { onRename: vi.fn(async () => ROSTER.personMissing) });
+    await press('nick a');
+    await press(ROSTER.rename);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'the spotter' } });
+    await press(ROSTER.save);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent(ROSTER.personMissing);
+    rerender(<RosterView {...props} state={ready([person('b')])} />);
+    expect(screen.getByRole('button', { name: 'nick b' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(ROSTER.personMissing);
+  });
+
   it('cancel leaves the nickname as it was', async () => {
     const { props } = setup(ready([person('a')]));
     await press('nick a');

@@ -121,14 +121,19 @@ export function RosterView({ state, lastChange, onRename, onPick, onUnpick, onUn
           }}
           onRename={async (nickname) => {
             setBusy(true);
+            let result: RosterActionResult;
             try {
-              return await onRename(open, nickname);
+              result = await onRename(open, nickname);
             } catch {
-              return ROSTER.saveFailed;
+              result = ROSTER.saveFailed;
             } finally {
               setBusy(false);
-              setMessage(null);
             }
+            // The reload drops a removed person, which unmounts the detail and its inline
+            // message, so personMissing goes to the bar that the list keeps showing, and only there.
+            const missing = result === ROSTER.personMissing;
+            setMessage(missing ? result : null);
+            return missing ? null : result;
           }}
           onPick={() => void run(() => onPick(open.id))}
           onUnpick={() => void run(onUnpick)}
