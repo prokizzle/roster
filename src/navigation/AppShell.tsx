@@ -1,7 +1,11 @@
-import { type ReactElement, useCallback, useState } from 'react';
+import { createContext, type ReactElement, useCallback, useContext, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { TabBar } from './TabBar';
 import { DEFAULT_TAB, TABS, type TabKey, withVisited } from './tabs';
+
+/** The tab on screen; hidden tabs stay mounted, so a screen that shows live counts reads this. */
+const ActiveTabContext = createContext<TabKey | null>(null);
+export const useActiveTab = (): TabKey | null => useContext(ActiveTabContext);
 
 export type TabScreens = Readonly<Record<TabKey, () => ReactElement>>;
 
@@ -26,6 +30,7 @@ export function AppShell({ screens, initialTab = DEFAULT_TAB }: AppShellProps) {
 
   return (
     <View style={styles.root}>
+      <ActiveTabContext.Provider value={active}>
       <View style={styles.content}>
         {TABS.filter(({ key }) => visited.includes(key)).map(({ key }) => (
           <View
@@ -38,6 +43,7 @@ export function AppShell({ screens, initialTab = DEFAULT_TAB }: AppShellProps) {
           </View>
         ))}
       </View>
+      </ActiveTabContext.Provider>
       <TabBar active={active} onSelect={select} />
     </View>
   );

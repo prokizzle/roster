@@ -76,6 +76,7 @@ export const ERROR_CLASSES: ReadonlySet<string> = new Set([
   'LocalStoreProtectionError',
   'NoteTextError',
   'NoteMissingError',
+  'StoreResetError',
 ]);
 
 const STAGES: ReadonlySet<string> = new Set(ROSTER_STAGES);
