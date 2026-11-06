@@ -6,7 +6,7 @@ import type { SqlDriver } from './driver';
  * `PRAGMA user_version`; a new version appends a step, never edits an old one. Nothing here is
  * synced anywhere: the wiki locks first names and notes to the phone.
  */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export const MIGRATIONS: readonly string[] = [
   `
@@ -102,6 +102,17 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE people ADD COLUMN picked_at TEXT;
   ALTER TABLE people ADD COLUMN archived_at TEXT;
+  `,
+  // goodparts-4uq0: the weeks an episode read, at the revision it read them, so a re-extraction of
+  // any of them, not only the episode's own week, rewrites it. Episodes written before this step
+  // have no rows here and are rewritten once.
+  `
+  CREATE TABLE episode_inputs (
+    week_id TEXT NOT NULL REFERENCES episodes(week_id) ON DELETE CASCADE,
+    input_week_id TEXT NOT NULL REFERENCES weeks(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL,
+    PRIMARY KEY (week_id, input_week_id)
+  );
   `,
 ];
 

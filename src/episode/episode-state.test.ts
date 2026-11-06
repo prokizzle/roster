@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { StoredEpisode } from '../store/roster-store';
 import { diagnosticsLine, INITIAL_EPISODE_STATE, progressLabel, reduceEpisodeState } from './episode-state';
 
-const episode: StoredEpisode = { weekId: 'w', title: 'T', text: 'T\n\nbody', path: 'onDevice', writtenAt: '2026-11-03T00:00:00.000Z' };
+const episode: StoredEpisode = { weekId: 'w', title: 'T', text: 'T\n\nbody', path: 'onDevice', writtenAt: '2026-11-03T00:00:00.000Z', inputs: [] };
 
 describe('reduceEpisodeState', () => {
   it('walks start → progress → ready', () => {

@@ -22,7 +22,7 @@ describe('migrate', () => {
     const [{ user_version }] = await driver.all<{ user_version: number }>('PRAGMA user_version');
     expect(user_version).toBe(SCHEMA_VERSION);
     const tables = await driver.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
-    expect(tables.map((t) => t.name)).toEqual(['aliases', 'episodes', 'mentions', 'notes', 'people', 'weeks']);
+    expect(tables.map((t) => t.name)).toEqual(['aliases', 'episode_inputs', 'episodes', 'mentions', 'notes', 'people', 'weeks']);
     await driver.close();
   });
 
@@ -86,7 +86,7 @@ describe('weeks and mentions', () => {
       { id: 'id-4', weekId: week.id, personId: null, label: 'the barista', relationship: '', context: 'laughed', valence: null, link: { kind: 'ambiguous', candidateIds: ['a', 'b'] } },
       { id: 'id-5', weekId: week.id, personId: null, label: 'Rhea', relationship: 'coworker', context: 'lunch', valence: -1, link: { kind: 'new' } },
     ]);
-    expect(await store.listWeeks()).toEqual([{ id: week.id, startsOn: '2026-10-26', status: 'extracted', extractedAt: '2026-11-02T20:00:00.000Z' }]);
+    expect(await store.listWeeks()).toEqual([{ id: week.id, startsOn: '2026-10-26', status: 'extracted', extractedAt: '2026-11-02T20:00:00.000Z', revision: 0 }]);
   });
 
   it('counts mentions per person across weeks', async () => {

@@ -13,7 +13,7 @@ async function freshStore(): Promise<RosterStore> {
   let rows: Note[] = [];
   let seq = 0;
   const store = {
-    upsertWeek: async (startsOn: string) => ({ id: `week-${startsOn}`, startsOn, status: 'pending', extractedAt: null }),
+    upsertWeek: async (startsOn: string) => ({ id: `week-${startsOn}`, startsOn, status: 'pending', extractedAt: null, revision: 0 }),
     notesForWeek: async (weekId: string) => rows.filter((n) => n.weekId === weekId),
     addNote: async (weekId: string, writtenOn: string, text: string) => {
       seq += 1;

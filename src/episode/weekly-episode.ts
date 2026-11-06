@@ -1,5 +1,6 @@
 import { EPISODE_COPY } from '../copy';
-import type { Mention, RosterStore, StoredEpisode, Week } from '../store/roster-store';
+import type { EpisodeInput, Mention, RosterStore, StoredEpisode, Week } from '../store/roster-store';
+import { type CurrentInput, episodeInputsChanged } from './episode-inputs';
 import type { EpisodeProgress } from './path';
 import { buildEpisodeInput } from './standings';
 import { type WriteEpisodeDeps, writeEpisode } from './write-episode';
@@ -58,22 +59,28 @@ export async function weeklyEpisode(store: RosterStore, weekStartsOn: string, de
   const weeks = (await store.listWeeks()).filter((w) => w.status === 'extracted');
   const week = weeks.find((w) => w.startsOn === weekStartsOn);
   if (!week) throw new NoExtractedWeekError(weekStartsOn);
-  // A stored episode is reused unless the week was extracted again after it was written.
+  // Last week is the calendar week before, which may have no row; every older extracted week is "earlier".
+  const previous = weeks.find((w) => w.startsOn === weekBefore(weekStartsOn));
+  const earlier = weeks.filter((w) => w.startsOn < weekStartsOn && w !== previous);
+  // Each input week's status, revision and extractedAt come from the one listWeeks row, read before
+  // any mentions (goodparts-4uq0): a note saved or an extraction landing after that read leaves a
+  // revision or a stamp past what is saved here, so the next read rewrites.
+  const inputs: CurrentInput[] = [week, ...(previous ? [previous] : []), ...earlier].map((w) => ({ weekId: w.id, revision: w.revision, extractedAt: w.extractedAt }));
+  // A stored episode is reused until any week it read changes: its own, last week's or an earlier one.
   const stored = await store.episodeForWeek(week.id);
-  if (stored && !(week.extractedAt !== null && week.extractedAt > stored.writtenAt)) return { episode: stored, source: 'stored' };
+  if (stored && !episodeInputsChanged(stored, inputs)) return { episode: stored, source: 'stored' };
 
   const people = await store.listPeople();
   const mentionsOf = (w: Week): Promise<Mention[]> => store.mentionsForWeek(w.id);
   const thisWeek = await mentionsOf(week);
-  // Last week is the calendar week before, which may have no row; every older extracted week is "earlier".
-  const previous = weeks.find((w) => w.startsOn === weekBefore(weekStartsOn));
   const lastWeek = previous ? await mentionsOf(previous) : null;
-  const earlierWeeks = await Promise.all(weeks.filter((w) => w.startsOn < weekStartsOn && w !== previous).map(mentionsOf));
+  const earlierWeeks = await Promise.all(earlier.map(mentionsOf));
   const input = buildEpisodeInput({ weekStartsOn, people, thisWeek, lastWeek, earlierWeeks });
   if (input.cast.length === 0) throw new EmptyCastError(weekStartsOn);
 
   const written = await writeEpisode(input, people, deps);
-  await store.saveEpisode(week.id, { title: written.title, text: written.text, path: written.path });
+  const read: EpisodeInput[] = inputs.map(({ weekId, revision }) => ({ weekId, revision }));
+  await store.saveEpisode(week.id, { title: written.title, text: written.text, path: written.path, inputs: read });
   const episode = await store.episodeForWeek(week.id);
   if (!episode) throw new EpisodeSaveError();
   return { episode, source: 'written', path: written.path, fellBack: written.fellBack };

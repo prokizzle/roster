@@ -13,10 +13,10 @@ import { sharedStore } from '../store/shared-store';
  */
 
 const theo: StoredPerson = { id: 'p1', knownAs: 'Theo', nickname: 'Deadlift Spotter', kind: 'roster', firstName: 'Theo', aliases: [], traits: [], pickedAt: null, archivedAt: null };
-const week: Week = { id: 'w1', startsOn: '2026-11-02', status: 'extracted', extractedAt: '2026-11-03T20:00:00.000Z' };
+const week: Week = { id: 'w1', startsOn: '2026-11-02', status: 'extracted', extractedAt: '2026-11-03T20:00:00.000Z', revision: 1 };
 const note: Note = { id: 'n1', weekId: 'w1', writtenOn: '2026-11-03', text: 'Gym with Theo.', createdAt: '2026-11-03T19:00:00.000Z', updatedAt: '2026-11-03T19:00:00.000Z' };
 const mention: Mention = { id: 'm1', weekId: 'w1', personId: 'p1', label: 'Theo', relationship: '', context: 'gym', valence: 0.5, link: { kind: 'linked', personId: 'p1' } };
-const episode: StoredEpisode = { weekId: 'w1', title: 'Spotter Season', text: 'Spotter Season\n\nDeadlift Spotter moved up.', path: 'onDevice', writtenAt: '2026-11-03T21:00:00.000Z' };
+const episode: StoredEpisode = { weekId: 'w1', title: 'Spotter Season', text: 'Spotter Season\n\nDeadlift Spotter moved up.', path: 'onDevice', writtenAt: '2026-11-03T21:00:00.000Z', inputs: [{ weekId: 'w1', revision: 1 }] };
 
 const db = { weeks: [week], notes: [note], mentions: [mention], episodes: [episode], revision: 1 };
 
@@ -30,7 +30,7 @@ const store = {
   async removeNote(noteId: string) {
     db.notes = db.notes.filter((n) => n.id !== noteId);
     db.revision += 1;
-    db.weeks = db.weeks.map((w) => ({ ...w, status: 'pending' as const }));
+    db.weeks = db.weeks.map((w) => ({ ...w, status: 'pending' as const, revision: w.revision + 1 }));
   },
   async replaceMentions(weekId: string, mentions: readonly Mention[]) {
     db.mentions = [...db.mentions.filter((m) => m.weekId !== weekId), ...mentions];

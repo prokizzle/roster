@@ -50,7 +50,7 @@ describe('extractPendingWeeks (goodparts-vj8u)', () => {
     const week = await weekWithNotes(store, '2026-11-02', 'Gym with Theo.');
     const { respond } = namesRespond();
     await extractPendingWeeks(store, { respond, nicknameExamples: [] });
-    await store.saveEpisode(week.id, { title: 'Spotter Season', text: 'Spotter Season\n\nTheo Nickname moved up.', path: 'onDevice' });
+    await store.saveEpisode(week.id, { title: 'Spotter Season', text: 'Spotter Season\n\nTheo Nickname moved up.', path: 'onDevice', inputs: [] });
     const [note] = await store.notesForWeek(week.id);
     await store.removeNote(note.id);
     const fresh = await store.upsertWeek('2026-11-09');
@@ -68,7 +68,7 @@ describe('extractPendingWeeks (goodparts-vj8u)', () => {
   it('clears a week left with an episode but no mentions, so an interrupted cleanup finishes next run (goodparts-tyaw)', async () => {
     const store = await freshStore();
     const week = await store.upsertWeek('2026-11-02');
-    await store.saveEpisode(week.id, { title: 'Spotter Season', text: 'Spotter Season\n\nTheo Nickname moved up.', path: 'onDevice' });
+    await store.saveEpisode(week.id, { title: 'Spotter Season', text: 'Spotter Season\n\nTheo Nickname moved up.', path: 'onDevice', inputs: [] });
     const { respond } = namesRespond();
 
     const summary = await extractPendingWeeks(store, { respond, nicknameExamples: [] });
@@ -82,7 +82,7 @@ describe('extractPendingWeeks (goodparts-vj8u)', () => {
     const week = await weekWithNotes(store, '2026-11-02', 'Gym with Theo.');
     const { respond } = namesRespond();
     await extractPendingWeeks(store, { respond, nicknameExamples: [] });
-    await store.saveEpisode(week.id, { title: 'Spotter Season', text: 'Spotter Season\n\nTheo Nickname moved up.', path: 'onDevice' });
+    await store.saveEpisode(week.id, { title: 'Spotter Season', text: 'Spotter Season\n\nTheo Nickname moved up.', path: 'onDevice', inputs: [] });
     const [note] = await store.notesForWeek(week.id);
     await store.removeNote(note.id);
     const broken: RosterStore = { ...store, replaceMentions: async () => { throw new TypeError('disk'); } };

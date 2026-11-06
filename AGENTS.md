@@ -98,7 +98,8 @@ line copy is in `src/extract/copy.ts`.
 pack's tone as instructions (`prompt.ts`). `path.ts` picks Private Cloud Compute when available and
 under quota, else the device, and falls back to the device on a PCC error or a 20 s deadline.
 `names.ts` scrubs every stored first name from the answer before it is rendered or saved
-(`episodes` table, schema v2). A refusal from the device model becomes the template recap
+(`episodes` table, schema v2, with the weeks it read at their revisions in `episode_inputs`, schema
+v6; `episode-inputs.ts` decides when the saved copy is stale, goodparts-4uq0). A refusal from the device model becomes the template recap
 (`template.ts`: one voiced sentence per standing, from the standings alone), stored and shared like
 any episode, never an error (decision 010). `EpisodeScreen` is the Episode tab: progress while
 writing, the text and a share sheet when ready. Decision 005. Episode fixtures are not recorded yet

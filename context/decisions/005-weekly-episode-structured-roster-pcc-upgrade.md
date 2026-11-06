@@ -22,8 +22,14 @@ replaced by that person's nickname, or "someone". Nickname words are never scrub
 feeds the model a name and asserts the episode does not carry it.
 
 The written episode is saved in the store (`episodes` table, schema version 2) so opening the app
-shows it without a rewrite. When the nightly job has not written it, the screen shows each phase
-(reading, picking where to write, writing on the phone or on PCC) while the model runs.
+shows it without a rewrite. With it go the weeks it read, each at the note revision it was read at
+(`episode_inputs`, schema version 6, goodparts-4uq0): its own week, the calendar week before and
+every earlier extracted week. The saved copy is reused only while those still describe the weeks
+the episode would be built from now. A week joining or leaving, a revision moving, or a week
+extracted again after the episode was written, rewrites it; so a re-extraction of an older week
+counts, and so does an extraction that lands while the model is writing, because each revision is
+read before that week's mentions. When the nightly job has not written it, the screen shows each
+phase (reading, picking where to write, writing on the phone or on PCC) while the model runs.
 
 ## Why
 
@@ -49,4 +55,6 @@ TestFlight run, stay open on the bead.
 - The paywall (goodparts-22y) wraps `EpisodeScreen` when products exist; the screen itself has
   no entitlement gate yet.
 - Once PCC is granted, nothing in `src/episode` changes: the probes start answering `available`.
-- Rewriting an episode (after a re-extraction) replaces the stored row; there is no history.
+- Rewriting an episode (after a re-extraction of any week it read) replaces the stored row and its
+  inputs; there is no history. Episodes saved before schema version 6 have no inputs and are
+  rewritten once.

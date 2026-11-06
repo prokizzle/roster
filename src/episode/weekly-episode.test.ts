@@ -67,6 +67,83 @@ describe('weeklyEpisode', () => {
     await store.close();
   });
 
+  it('rewrites a stored episode when an earlier input week is extracted again (goodparts-4uq0)', async () => {
+    const store = await seeded();
+    const first = await weeklyEpisode(store, '2026-09-14', deps());
+    expect(first.source).toBe('written');
+    const earlier = (await store.listWeeks()).find((w) => w.startsOn === '2026-09-07');
+    if (!earlier) throw new Error('week missing');
+    // A note on the earlier week reopens it; extraction then rewrites its mentions and marks it.
+    await store.addNote(earlier.id, '2026-09-08', 'Marcus again.');
+    const revision = await store.weekRevision(earlier.id);
+    await store.replaceMentions(earlier.id, [{ label: 'x', relationship: '', context: 'notes', valence: 1, link: { kind: 'linked', personId: 'id-2' } }]);
+    expect(await store.markWeekIfUnchanged(earlier.id, revision, 'extracted')).toBe(true);
+    const d = deps();
+    const again = await weeklyEpisode(store, '2026-09-14', d);
+    expect(again.source).toBe('written');
+    expect(d.calls).toHaveLength(1);
+    expect(again.episode.inputs).toEqual(expect.arrayContaining([{ weekId: earlier.id, revision }]));
+    await weeklyEpisode(store, '2026-09-14', d);
+    expect(d.calls).toHaveLength(1);
+    await store.close();
+  });
+
+  it('rewrites next time when an input week is extracted again while the episode is being written (goodparts-4uq0)', async () => {
+    const store = await seeded();
+    const earlier = (await store.listWeeks()).find((w) => w.startsOn === '2026-09-07');
+    if (!earlier) throw new Error('week missing');
+    const racing = {
+      ...deps(),
+      ...recordingRespond(async () => {
+        // Extraction finishes on the earlier week after this write read its revision and mentions.
+        await store.addNote(earlier.id, '2026-09-08', 'Marcus again.');
+        await store.replaceMentions(earlier.id, []);
+        await store.markWeekIfUnchanged(earlier.id, await store.weekRevision(earlier.id), 'extracted');
+        return answer();
+      }),
+    };
+    const first = await weeklyEpisode(store, '2026-09-14', racing);
+    expect(first.source).toBe('written');
+    const d = deps();
+    const again = await weeklyEpisode(store, '2026-09-14', d);
+    expect(again.source).toBe('written');
+    expect(d.calls).toHaveLength(1);
+    await store.close();
+  });
+
+  it('rewrites next time when a note lands after the week rows are read and extraction finishes during the model call (goodparts-4uq0)', async () => {
+    const store = await seeded();
+    const own = (await store.listWeeks()).find((w) => w.startsOn === '2026-09-14');
+    if (!own) throw new Error('week missing');
+    let noted = false;
+    // The week rows are read once, in listWeeks; the first mentions read is the earliest later moment.
+    const racing: RosterStore = {
+      ...store,
+      async mentionsForWeek(weekId) {
+        if (!noted) {
+          noted = true;
+          await store.addNote(own.id, '2026-09-15', 'Theo again.');
+        }
+        return store.mentionsForWeek(weekId);
+      },
+    };
+    const d1 = {
+      ...deps(),
+      ...recordingRespond(async () => {
+        await store.replaceMentions(own.id, [{ label: 'x', relationship: '', context: 'notes', valence: -1, link: { kind: 'linked', personId: 'id-1' } }]);
+        expect(await store.markWeekIfUnchanged(own.id, await store.weekRevision(own.id), 'extracted')).toBe(true);
+        return answer();
+      }),
+    };
+    const first = await weeklyEpisode(racing, '2026-09-14', d1);
+    expect(first.source).toBe('written');
+    const d2 = deps();
+    const again = await weeklyEpisode(store, '2026-09-14', d2);
+    expect(again.source).toBe('written');
+    expect(d2.calls).toHaveLength(1);
+    await store.close();
+  });
+
   it('refuses a week the store has not extracted, a pending one included', async () => {
     const store = await seeded();
     await expect(weeklyEpisode(store, '2026-10-05', deps())).rejects.toThrow(/no extracted week/);

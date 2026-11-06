@@ -4,7 +4,7 @@ import type { RosterStore, StoredEpisode } from '../store/roster-store';
 import { latestWeekStartsOn, useWeeklyEpisode, type WeeklyEpisodeRunner } from './useWeeklyEpisode';
 import { EmptyCastError } from './weekly-episode';
 
-const episode: StoredEpisode = { weekId: 'w2', title: 'T', text: 'T\n\nbody', path: 'onDevice', writtenAt: '2026-11-03T00:00:00.000Z' };
+const episode: StoredEpisode = { weekId: 'w2', title: 'T', text: 'T\n\nbody', path: 'onDevice', writtenAt: '2026-11-03T00:00:00.000Z', inputs: [] };
 type WeekStatus = 'pending' | 'extracted' | 'failed';
 const fakeStore = (weeks: (string | [string, WeekStatus])[]) =>
   ({

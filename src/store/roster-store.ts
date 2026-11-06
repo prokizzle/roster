@@ -33,6 +33,8 @@ export interface Week {
   startsOn: string;
   status: WeekStatus;
   extractedAt: string | null;
+  /** Bumped by every note change (migration 4); read with the status in one row (goodparts-4uq0). */
+  revision: number;
 }
 
 export interface NewMention {
@@ -50,10 +52,18 @@ export interface Mention extends NewMention {
 }
 
 export type EpisodePath = 'onDevice' | 'privateCloudCompute';
+/** A week an episode read, at the note revision it read it (goodparts-4uq0). */
+export interface EpisodeInput {
+  weekId: string;
+  revision: number;
+}
+
 export interface NewEpisode {
   title: string;
   /** The share text. */
   text: string;
+  /** Every extracted week the episode was built from, its own week included. */
+  inputs: readonly EpisodeInput[];
   path: EpisodePath;
 }
 export interface StoredEpisode extends NewEpisode {
@@ -140,6 +150,7 @@ interface WeekRow {
   starts_on: string;
   status: WeekStatus;
   extracted_at: string | null;
+  revision: number;
 }
 interface MentionRow {
   id: string;
@@ -216,8 +227,8 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
     // constraint on starts_on.
     async upsertWeek(startsOn) {
       const read = async () => {
-        const [w] = await driver.all<WeekRow>('SELECT id, starts_on, status, extracted_at FROM weeks WHERE starts_on = ?', [startsOn]);
-        return w ? { id: w.id, startsOn: w.starts_on, status: w.status, extractedAt: w.extracted_at } : null;
+        const [w] = await driver.all<WeekRow>('SELECT id, starts_on, status, extracted_at, revision FROM weeks WHERE starts_on = ?', [startsOn]);
+        return w ? { id: w.id, startsOn: w.starts_on, status: w.status, extractedAt: w.extracted_at, revision: w.revision } : null;
       };
       const existing = await read();
       if (existing) return existing;
@@ -233,8 +244,8 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
       await driver.run('UPDATE weeks SET status = ?, extracted_at = ? WHERE id = ?', [status, status === 'extracted' ? now() : null, weekId]);
     },
     async listWeeks() {
-      const rows = await driver.all<WeekRow>('SELECT id, starts_on, status, extracted_at FROM weeks ORDER BY starts_on');
-      return rows.map((w) => ({ id: w.id, startsOn: w.starts_on, status: w.status, extractedAt: w.extracted_at }));
+      const rows = await driver.all<WeekRow>('SELECT id, starts_on, status, extracted_at, revision FROM weeks ORDER BY starts_on');
+      return rows.map((w) => ({ id: w.id, startsOn: w.starts_on, status: w.status, extractedAt: w.extracted_at, revision: w.revision }));
     },
     async mentionsForWeek(weekId) {
       const rows = await driver.all<MentionRow>(
@@ -263,7 +274,7 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
     ...revisionQueries(driver, now),
     ...mentionWrites(driver, now, newId),
     async wipe() {
-      await driver.exec('DELETE FROM notes; DELETE FROM episodes; DELETE FROM mentions; DELETE FROM aliases; DELETE FROM weeks; DELETE FROM people;');
+      await driver.exec('DELETE FROM notes; DELETE FROM episode_inputs; DELETE FROM episodes; DELETE FROM mentions; DELETE FROM aliases; DELETE FROM weeks; DELETE FROM people;');
     },
     close: () => driver.close(),
   };

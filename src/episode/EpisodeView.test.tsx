@@ -4,7 +4,7 @@ import type { StoredEpisode } from '../store/roster-store';
 import { Text } from 'react-native';
 import { EpisodeView } from './EpisodeView';
 
-const episode: StoredEpisode = { weekId: 'w', title: 'Spotter Season', text: 'Spotter Season\n\nYou had a week.\n\nStandings\n1. Deadlift Spotter, moved up', path: 'onDevice', writtenAt: '2026-11-03T00:00:00.000Z' };
+const episode: StoredEpisode = { weekId: 'w', title: 'Spotter Season', text: 'Spotter Season\n\nYou had a week.\n\nStandings\n1. Deadlift Spotter, moved up', path: 'onDevice', writtenAt: '2026-11-03T00:00:00.000Z', inputs: [] };
 
 describe('EpisodeView', () => {
   it('shows the progress label while working', () => {
