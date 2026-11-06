@@ -8,7 +8,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const ROOTS = ['src/extract', 'src/store', 'src/episode'];
+const ROOTS = ['src/extract', 'src/store', 'src/episode', 'src/notes'];
 const FORBIDDEN_IMPORTS = /from\s+['"](@supabase\/|posthog|@sentry\/|expo-network|axios|cross-fetch|node-fetch|@react-native-async-storage)/;
 const FORBIDDEN_CALLS = /\b(fetch|XMLHttpRequest|WebSocket|navigator\.sendBeacon)\s*\(/;
 

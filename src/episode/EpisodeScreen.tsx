@@ -3,15 +3,14 @@ import { Share } from 'react-native';
 import { availability, quotaUsage, respond } from '../../modules/foundation-models/src';
 import { isSampleWeekEnabled } from '../config/sample-week';
 import { loadSeedPack } from '../seed';
-import { openLocalStore } from '../store/local-store';
+import { openAppStore } from '../store/app-store';
 import { EpisodeView } from './EpisodeView';
 import { seedSampleWeek } from './sample-week';
-import { memoOpen } from './store-handle';
 import { useWeeklyEpisode, type WeeklyEpisodeRunner } from './useWeeklyEpisode';
 import { weeklyEpisode } from './weekly-episode';
 
-/** One store connection for the app's life; the protected directory is checked on first open. */
-const openStore = memoOpen(openLocalStore);
+/** The app's one store connection, shared with Notes (src/store/app-store.ts). */
+const openStore = openAppStore;
 
 /** The real model behind the episode: on-device, upgraded to PCC when entitled and under quota. */
 const run: WeeklyEpisodeRunner = (store, weekStartsOn, onProgress) =>

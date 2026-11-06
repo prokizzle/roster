@@ -6,7 +6,7 @@ import type { SqlDriver } from './driver';
  * `PRAGMA user_version`; a new version appends a step, never edits an old one. Nothing here is
  * synced anywhere: the wiki locks first names and notes to the phone.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const MIGRATIONS: readonly string[] = [
   `
@@ -56,6 +56,29 @@ export const MIGRATIONS: readonly string[] = [
     path TEXT NOT NULL CHECK (path IN ('onDevice', 'privateCloudCompute')),
     written_at TEXT NOT NULL
   );
+  `,
+  // goodparts-4h8f: the notes the person writes, typed or dictated, each dated to a day of its week.
+  `
+  CREATE TABLE notes (
+    id TEXT PRIMARY KEY,
+    week_id TEXT NOT NULL REFERENCES weeks(id) ON DELETE CASCADE,
+    written_on TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX notes_week ON notes(week_id, written_on);
+  -- A note change sets its week back to pending in the same statement, so the change and the
+  -- reopen commit or fail together, with no transaction on the shared connection.
+  CREATE TRIGGER notes_reopen_on_insert AFTER INSERT ON notes BEGIN
+    UPDATE weeks SET status = 'pending', extracted_at = NULL WHERE id = NEW.week_id;
+  END;
+  CREATE TRIGGER notes_reopen_on_update AFTER UPDATE OF text ON notes BEGIN
+    UPDATE weeks SET status = 'pending', extracted_at = NULL WHERE id = NEW.week_id;
+  END;
+  CREATE TRIGGER notes_reopen_on_delete AFTER DELETE ON notes BEGIN
+    UPDATE weeks SET status = 'pending', extracted_at = NULL WHERE id = OLD.week_id;
+  END;
   `,
 ];
 

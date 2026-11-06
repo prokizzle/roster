@@ -6,7 +6,7 @@ import { nodeSqliteDriver } from './test/node-sqlite-driver';
 
 describe('episodes in the store', () => {
   it('saves one episode per week, reads it back, replaces it, and wipes it', async () => {
-    expect(SCHEMA_VERSION).toBe(2);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(2);
     const store = await openRosterStore(nodeSqliteDriver(), { now: () => '2026-11-03T00:00:00.000Z' });
     const week = await store.upsertWeek('2026-09-14');
     expect(await store.episodeForWeek(week.id)).toBeNull();

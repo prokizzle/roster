@@ -3,6 +3,7 @@ import type { RosterKind } from '../extract/schema';
 import type { SqlDriver } from './driver';
 import { episodeQueries } from './episodes';
 import { migrate } from './migrations';
+import { type Note, noteQueries } from './notes';
 
 /** A roster person as stored: link.ts's view plus their traits. */
 export interface StoredPerson extends RosterPerson {
@@ -74,6 +75,12 @@ export interface RosterStore {
   /** Writes or replaces the week's episode. */
   saveEpisode(weekId: string, episode: NewEpisode): Promise<void>;
   episodeForWeek(weekId: string): Promise<StoredEpisode | null>;
+  /** Adds a note to a week (trimmed; NoteTextError when empty or too long) and reopens the week. */
+  addNote(weekId: string, writtenOn: string, text: string): Promise<Note>;
+  updateNote(noteId: string, text: string): Promise<void>;
+  removeNote(noteId: string): Promise<void>;
+  /** A week's notes by day, then by when they were written. */
+  notesForWeek(weekId: string): Promise<Note[]>;
   /** Empties every table. Delete-account calls this, then the driver's file removal. */
   wipe(): Promise<void>;
   close(): Promise<void>;
@@ -172,15 +179,23 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
     async removePerson(personId) {
       await driver.run('DELETE FROM people WHERE id = ?', [personId]);
     },
+    // Insert-or-ignore, then read: callers can race at a week boundary (Notes' rollover check, its
+    // foreground check and a save), and a select-then-insert would let the loser hit the UNIQUE
+    // constraint on starts_on.
     async upsertWeek(startsOn) {
-      const existing = await driver.all<WeekRow>('SELECT id, starts_on, status, extracted_at FROM weeks WHERE starts_on = ?', [startsOn]);
-      if (existing.length > 0) {
-        const w = existing[0];
-        return { id: w.id, startsOn: w.starts_on, status: w.status, extractedAt: w.extracted_at };
-      }
-      const id = newId();
-      await driver.run('INSERT INTO weeks (id, starts_on, status, extracted_at, created_at) VALUES (?, ?, ?, NULL, ?)', [id, startsOn, 'pending', now()]);
-      return { id, startsOn, status: 'pending', extractedAt: null };
+      const read = async () => {
+        const [w] = await driver.all<WeekRow>('SELECT id, starts_on, status, extracted_at FROM weeks WHERE starts_on = ?', [startsOn]);
+        return w ? { id: w.id, startsOn: w.starts_on, status: w.status, extractedAt: w.extracted_at } : null;
+      };
+      const existing = await read();
+      if (existing) return existing;
+      await driver.run(
+        'INSERT INTO weeks (id, starts_on, status, extracted_at, created_at) VALUES (?, ?, ?, NULL, ?) ON CONFLICT(starts_on) DO NOTHING',
+        [newId(), startsOn, 'pending', now()],
+      );
+      const created = await read();
+      if (!created) throw new Error('week row missing after insert');
+      return created;
     },
     async markWeek(weekId, status) {
       await driver.run('UPDATE weeks SET status = ?, extracted_at = ? WHERE id = ?', [status, status === 'extracted' ? now() : null, weekId]);
@@ -222,8 +237,9 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
       );
     },
     ...episodeQueries(driver, now),
+    ...noteQueries(driver, now, newId),
     async wipe() {
-      await driver.exec('DELETE FROM episodes; DELETE FROM mentions; DELETE FROM aliases; DELETE FROM weeks; DELETE FROM people;');
+      await driver.exec('DELETE FROM notes; DELETE FROM episodes; DELETE FROM mentions; DELETE FROM aliases; DELETE FROM weeks; DELETE FROM people;');
     },
     close: () => driver.close(),
   };

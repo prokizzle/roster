@@ -78,6 +78,16 @@ tab switch. `App.tsx` passes the screens. A new screen replaces its `Placeholder
 Use RN's `role`/`aria-*` props, not `accessibilityState`: react-native-web, which the tests
 render through, maps only the former.
 
+## Notes (goodparts-4h8f)
+`src/notes/` is the Notes tab: this week's notes, typed or dictated with the keyboard's microphone.
+There is no audio recording and no speech module (decision 007). Each note is dated the day it was
+written and filed under that day's week (`notes` table, schema v3, `src/store/notes.ts`); a note
+holds at most `NOTE_MAX_CHARS` characters. Adding, editing or removing one sets its week back to
+`pending`, so the nightly run extracts it again. `weekNotesText()` joins a week's notes into the
+text `extractWeek` reads. `useWeekNotes` loads and writes; `NotesView` is presentational. Notes
+and Episode share one connection, `openAppStore` (`src/store/app-store.ts`). A failed write is
+reported under the `notes` stage with its error class only; the text never leaves the phone.
+
 ## Error monitoring
 `src/observability/`: Sentry, project `roster-ios`, errors only (goodparts-3gt.3, decision 006).
 Off unless the build has EAS env `EXPO_PUBLIC_SENTRY_DSN`. `scrub.ts` rebuilds every event and
@@ -89,8 +99,9 @@ included.
 ## What is not here yet
 - No Supabase client, by design (decision 007). `@supabase/supabase-js` left the app in
   goodparts-cdd9; `src/config/no-backend.test.ts` fails if any `@supabase/*` package returns.
-- The Notes, Roster and Settings screens (goodparts-4h8f, goodparts-xc4g, goodparts-5uod); their
-  tabs show `PlaceholderScreen` until then.
+- The Roster and Settings screens (goodparts-xc4g, goodparts-5uod); their tabs show
+  `PlaceholderScreen` until then. Notes covers the current week only; there is no list of past
+  weeks yet.
 - The nightly wiring that calls `extractWeek` on saved notes (goodparts-vj8u).
 - The paywall around `EpisodeScreen` (goodparts-dsvh) and the recorded episode fixture.
 - Sentry source map upload: `SENTRY_DISABLE_AUTO_UPLOAD` is on in every profile.

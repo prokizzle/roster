@@ -22,7 +22,7 @@ describe('migrate', () => {
     const [{ user_version }] = await driver.all<{ user_version: number }>('PRAGMA user_version');
     expect(user_version).toBe(SCHEMA_VERSION);
     const tables = await driver.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
-    expect(tables.map((t) => t.name)).toEqual(['aliases', 'episodes', 'mentions', 'people', 'weeks']);
+    expect(tables.map((t) => t.name)).toEqual(['aliases', 'episodes', 'mentions', 'notes', 'people', 'weeks']);
     await driver.close();
   });
 
@@ -64,6 +64,13 @@ describe('people', () => {
 });
 
 describe('weeks and mentions', () => {
+  it('creates a week once when callers race at a week boundary (goodparts-4h8f)', async () => {
+    const [a, b, c] = await Promise.all([store.upsertWeek('2026-11-09'), store.upsertWeek('2026-11-09'), store.upsertWeek('2026-11-09')]);
+    expect(b).toEqual(a);
+    expect(c).toEqual(a);
+    expect((await store.listWeeks()).filter((w) => w.startsOn === '2026-11-09')).toHaveLength(1);
+  });
+
   it('records a week once per start date and keeps its mentions', async () => {
     const p = await store.addPerson({ knownAs: 'Mom', kind: 'family', nickname: null, firstName: null, traits: [], aliases: [] });
     const week = await store.upsertWeek('2026-10-26');
