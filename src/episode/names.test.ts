@@ -235,3 +235,58 @@ describe('overlapping nicknames (goodparts-a81z review round 3)', () => {
   });
 });
 
+
+describe('carrying spans at a different offset (goodparts-2kd7)', () => {
+  const ppl = [
+    { id: 'a', knownAs: 'the pilot', nickname: 'Chalk Bag Bo', firstName: 'Bo', aliases: [] },
+    { id: 'b', knownAs: 'the climber', nickname: 'The Chalk Bag', firstName: null, aliases: [] },
+  ];
+
+  it('scrubs the name in a carrying span that a clean nickname starts before', () => {
+    expect(scrubStoredNames('The Chalk Bag bo was late.', ppl).text).toBe('The Chalk Bag someone was late.');
+    expect(scrubStoredNames('The Chalk Bag was early.', ppl).text).toBe('The Chalk Bag was early.');
+  });
+
+  it('finds the name there too, in order of appearance', () => {
+    expect(findStoredNames('The Chalk Bag bo was late.', ppl)).toEqual(['Bo']);
+    expect(findStoredNames('Bo left; then The Chalk Bag bo came.', ppl)).toEqual(['Bo', 'Bo']);
+  });
+});
+
+describe('overlapping carriers and full names (goodparts-2kd7 review)', () => {
+  it('scrubs every name where two carrying nicknames overlap', () => {
+    const ppl = [
+      { id: 'a', knownAs: 'the pilot', nickname: 'Chalk Bag Bo', firstName: 'Bo', aliases: [] },
+      { id: 'b', knownAs: 'the climber', nickname: 'Bag Bo An', firstName: 'An', aliases: [] },
+      { id: 'c', knownAs: 'the barista', nickname: 'The Chalk', firstName: null, aliases: [] },
+    ];
+    const text = 'The Chalk Bag bo an was late, an hour late.';
+    expect(findStoredNames(text, ppl)).toEqual(['Bo', 'An']);
+    const out = scrubStoredNames(text, ppl).text;
+    expect(out).toBe('The Chalk Bag someone someone was late, an hour late.');
+    expect(findStoredNames(out, ppl)).toEqual([]);
+  });
+
+  it('keeps a full first name whole when a carrying nickname holds one part of it', () => {
+    const ppl = [{ id: 'a', knownAs: 'the pilot', nickname: 'Li Knows', firstName: 'Bo Li', aliases: [] }];
+    const text = 'bo li knows was late.';
+    expect(findStoredNames(text, ppl)).toEqual(['Bo Li']);
+    const out = scrubStoredNames(text, ppl).text;
+    expect(out).toBe('someone knows was late.');
+    expect(findStoredNames(out, ppl)).toEqual([]);
+  });
+});
+
+describe('self-overlapping carrier (goodparts-2kd7 review round 2)', () => {
+  it('scrubs every occurrence of a carrying nickname that overlaps itself', () => {
+    const ppl = [
+      { id: 'a', knownAs: 'the pilot', nickname: 'Bo Bo', firstName: 'Bo', aliases: [] },
+      { id: 'b', knownAs: 'the climber', nickname: 'The Bo', firstName: null, aliases: [] },
+    ];
+    const text = 'The bo bo bo was late.';
+    expect(findStoredNames(text, ppl)).toEqual(['Bo', 'Bo', 'Bo']);
+    const out = scrubStoredNames(text, ppl).text;
+    expect(out).toBe('The someone someone someone was late.');
+    expect(findStoredNames(out, ppl)).toEqual([]);
+  });
+});

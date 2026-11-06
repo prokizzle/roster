@@ -105,16 +105,10 @@ const caseless = (s: string): string =>
     })
     .join('');
 
-/**
- * Nicknames that carry a name first (in any casing, whole), then the other nicknames whole, then
- * the names; Han names without boundaries, since CJK text has no spaces.
- */
-function pattern(terms: readonly NameTerm[], nicknames: readonly string[], carrying: readonly string[] = []): RegExp | null {
+/** Nicknames first and whole, then the names; Han names without boundaries, since CJK text has no spaces. */
+function pattern(terms: readonly NameTerm[], nicknames: readonly string[]): RegExp | null {
   if (terms.length === 0) return null;
   const parts: string[] = [];
-  // Carrying spans first, longest first: "Chalk Bag Bo" must win over a clean "Chalk Bag" at the same place.
-  const spans = [...carrying].filter((n) => n.trim()).sort((a, b) => b.length - a.length).map(caseless);
-  if (spans.length > 0) parts.push(bounded(spans));
   const nick = nicknames.filter((n) => n.trim()).map(escapeRegExp);
   if (nick.length > 0) parts.push(bounded(nick));
   const spaced = terms.filter((t) => !HAN.test(t.term)).flatMap((t) => t.spellings.flatMap(spellings)).map(escapeRegExp);
@@ -175,32 +169,67 @@ function scrubTerms(people: readonly EpisodePerson[]): ScrubTerms {
   return { terms, nicknames, carrying, inner };
 }
 
+/** One stored name found in a text: [start, end) and the name as written there. */
+interface NameRange {
+  start: number;
+  end: number;
+  word: string;
+}
+
+/**
+ * Every stored name in `text`, found against the original text in one go (goodparts-2kd7):
+ * - the main pass: names outside the clean nicknames, which it keeps whole;
+ * - each carrying nickname on its own, in any casing, so overlapping occurrences ("Chalk Bag Bo"
+ *   and "Bag Bo An") are all seen, with the names inside them in any casing.
+ * Overlapping ranges merge, the earlier and longer one kept: "bo li" (a full first name) is one
+ * name even when a carrying "Li Knows" holds its second part.
+ */
+function nameRanges(text: string, terms: ScrubTerms): NameRange[] {
+  const { nicknames, carrying, inner } = terms;
+  const re = pattern(terms.terms, nicknames);
+  const protectedSpans = new Set(nicknames.map(fold));
+  const found: NameRange[] = [];
+  if (re) {
+    for (const m of text.matchAll(re)) if (!protectedSpans.has(fold(m[0]))) found.push({ start: m.index, end: m.index + m[0].length, word: m[0] });
+  }
+  if (inner) {
+    for (const nickname of carrying.filter((n) => n.trim())) {
+      // A zero-width lookahead with a capture: every start is tried, so occurrences that overlap
+      // each other ("bo bo bo" for "Bo Bo") are all collected.
+      for (const m of text.matchAll(new RegExp(`(?=(${bounded([caseless(nickname)])}))`, 'gu'))) {
+        const span = m[1] as string;
+        for (const n of namesWithin(span, inner)) found.push({ start: m.index + n.at, end: m.index + n.at + n.word.length, word: n.word });
+      }
+    }
+  }
+  const sorted = [...found].sort((a, b) => a.start - b.start || b.end - a.end);
+  // Local accumulation only: each merged range is a new object; the input ranges are not changed.
+  const kept: NameRange[] = [];
+  for (const r of sorted) {
+    const last = kept[kept.length - 1];
+    if (!last || r.start >= last.end) kept.push(r);
+    else if (r.end > last.end) kept[kept.length - 1] = { ...last, end: r.end };
+  }
+  return kept;
+}
+
 /** True when `text` shows `nickname` as words of its own, in any casing: "Bo" is not in "Nobody". */
 export function showsNickname(text: string, nickname: string): boolean {
   if (!nickname.trim()) return false;
   return new RegExp(bounded([caseless(nickname)]), 'u').test(text);
 }
 
-/** The names inside one carrying-nickname span, as written there. */
-function namesIn(span: string, inner: RegExp | null): string[] {
-  if (!inner) return [];
+/** The names inside one carrying-nickname occurrence, as written there, with their offsets in it. */
+function namesWithin(span: string, inner: RegExp): { at: number; word: string }[] {
   inner.lastIndex = 0;
-  return [...span.matchAll(inner)].map((m) => m[0]);
+  return [...span.matchAll(inner)].map((m) => ({ at: m.index, word: m[0] }));
 }
 
 /** The stored names present in `text`, as stored (not as written), in order of appearance; nicknames do not count. */
 export function findStoredNames(text: string, people: readonly EpisodePerson[]): string[] {
-  const { terms, nicknames, carrying, inner } = scrubTerms(people);
-  const re = pattern(terms, nicknames, carrying);
-  if (!re) return [];
-  const byKey = new Map(terms.map((t) => [fold(t.term), t.term]));
-  const protectedSpans = new Set(nicknames.map(fold));
-  const carryingSpans = new Set(carrying.map(fold));
-  return [...text.matchAll(re)]
-    .map((m) => m[0])
-    .filter((w) => !protectedSpans.has(fold(w)))
-    .flatMap((w) => (carryingSpans.has(fold(w)) ? namesIn(w, inner) : [w]))
-    .map((w) => byKey.get(fold(w)) as string);
+  const terms = scrubTerms(people);
+  const byKey = new Map(terms.terms.map((t) => [fold(t.term), t.term]));
+  return nameRanges(text, terms).map((r) => byKey.get(fold(r.word)) ?? r.word);
 }
 
 export interface ScrubResult {
@@ -211,24 +240,21 @@ export interface ScrubResult {
 
 /** `text` with every stored name replaced by that person's nickname, or "someone"; nicknames stay whole. */
 export function scrubStoredNames(text: string, people: readonly EpisodePerson[]): ScrubResult {
-  const { terms, nicknames, carrying, inner } = scrubTerms(people);
-  const re = pattern(terms, nicknames, carrying);
-  if (!re) return { text, replaced: [] };
-  const protectedSpans = new Set(nicknames.map(fold));
-  const carryingSpans = new Set(carrying.map(fold));
+  const terms = scrubTerms(people);
+  const protectedSpans = new Set(terms.nicknames.map(fold));
   const nicknameOf = new Map(people.map((p) => [p.id, p.nickname && protectedSpans.has(fold(p.nickname)) ? p.nickname : SOMEONE]));
-  const personOf = new Map(terms.map((t) => [fold(t.term), t.personId]));
-  const replaced: string[] = [];
-  const replacement = (word: string): string => {
-    replaced.push(word);
+  const personOf = new Map(terms.terms.map((t) => [fold(t.term), t.personId]));
+  const ranges = nameRanges(text, terms);
+  const replacementFor = (word: string): string => {
     const personId = personOf.get(fold(word));
     return personId ? (nicknameOf.get(personId) ?? SOMEONE) : SOMEONE;
   };
-  const out = text.replace(re, (word) => {
-    if (protectedSpans.has(fold(word))) return word;
-    if (!carryingSpans.has(fold(word)) || !inner) return replacement(word);
-    inner.lastIndex = 0;
-    return word.replace(inner, replacement);
-  });
-  return { text: out, replaced };
+  // Built left to right from the original text, so no replacement is read again as a name.
+  let out = '';
+  let at = 0;
+  for (const r of ranges) {
+    out += text.slice(at, r.start) + replacementFor(text.slice(r.start, r.end));
+    at = r.end;
+  }
+  return { text: out + text.slice(at), replaced: ranges.map((r) => text.slice(r.start, r.end)) };
 }
