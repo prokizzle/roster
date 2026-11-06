@@ -1,12 +1,10 @@
 import { useCallback } from 'react';
-import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
+import { Share } from 'react-native';
 import { availability, quotaUsage, respond } from '../../modules/foundation-models/src';
 import { isSampleWeekEnabled } from '../config/sample-week';
 import { useActiveTab } from '../navigation/AppShell';
-import { colors } from '../navigation/colors';
 import { useWeekNoteCount } from '../notes/useWeekNoteCount';
 import { ModelUnavailableView } from '../onboarding/ModelUnavailableView';
-import type { ModelAvailabilityStatus } from '../onboarding/useModelAvailability';
 import { loadSeedPack } from '../seed';
 import { openAppStore } from '../store/app-store';
 import { EpisodeView } from './EpisodeView';
@@ -29,33 +27,23 @@ const run: WeeklyEpisodeRunner = (store, weekStartsOn, onProgress) =>
  */
 const sampleWeek = isSampleWeekEnabled(process.env.EXPO_PUBLIC_ROSTER_SAMPLE_WEEK);
 
-export interface EpisodeScreenProps {
-  model: ModelAvailabilityStatus;
+export interface EpisodeUnavailableProps {
   onOpenSample(): void;
   onOpenSettings(): void;
 }
 
 /**
- * The Episode tab. Without Apple Intelligence it shows "Episodes need Apple Intelligence"
- * (goodparts-fzhh) instead of trying to write; the paywall (goodparts-dsvh) takes this slot's
- * order: fallback, then paywall, then the episode.
+ * The Episode tab's content once `EpisodeGate` (goodparts-dsvh) has let it through: the gate shows
+ * `EpisodeUnavailable` without Apple Intelligence (goodparts-fzhh), then the paywall, then this.
  */
-export function EpisodeScreen({ model, onOpenSample, onOpenSettings }: EpisodeScreenProps) {
-  if (model === 'checking') {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator accessibilityRole="progressbar" size="large" color={colors.ink} />
-      </View>
-    );
-  }
-  if (model === 'unavailable') return <UnavailableWithCount onOpenSettings={onOpenSettings} onOpenSample={onOpenSample} />;
+export function EpisodeScreen() {
   return <WeeklyEpisodeContainer />;
 }
 
 const today = () => localIsoDate();
 
-/** The fallback with this week's note count, recounted whenever the Episode tab comes on screen. */
-function UnavailableWithCount({ onOpenSample, onOpenSettings }: Omit<EpisodeScreenProps, 'model'>) {
+/** The Apple Intelligence fallback with this week's note count, recounted whenever the Episode tab comes on screen. */
+export function EpisodeUnavailable({ onOpenSample, onOpenSettings }: EpisodeUnavailableProps) {
   const tab = useActiveTab();
   // Outside the shell (tests, a future gate) there is no tab to wait for.
   const noteCount = useWeekNoteCount(openStore, today, tab === null || tab === 'episode');
@@ -71,6 +59,3 @@ function WeeklyEpisodeContainer() {
   return <EpisodeView state={state} onRetry={retry} onShare={share} onWriteSample={writeSample} diagnostics={sampleWeek} />;
 }
 
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper },
-});

@@ -48,6 +48,23 @@ RevenueCat project, entitlement `episodes`. The app never sets a RevenueCat app 
 shared Supabase uid cannot reach RevenueCat; a test enforces it. `useEpisodesEntitlement` stays
 locked until CustomerInfo says the entitlement is active. The public key is EAS env
 `EXPO_PUBLIC_RC_IOS_KEY`. Products wait for App Store Connect (Paid Applications Schedule).
+`App.tsx` calls `configurePurchases()` once at start and hands the result to the gate.
+
+## Paywall (goodparts-dsvh)
+`src/paywall/`: `EpisodeGate` is the Episode tab. It shows a spinner until the entitlement is
+known, the paywall while `episodes` is inactive, and `EpisodeScreen` once it is active. "Not now"
+folds the paywall to the free line plus a button back to it; the tab has nothing else to show.
+`usePaywall` reads the current offering, matches the two packages by App Store product id
+(`catalog.ts`), asks RevenueCat whether this account is eligible for the annual plan's free week
+(the trial strings appear only then; unknown counts as no), runs one purchase or restore at a time
+and reports the outcome (restored, nothing to restore, failed, or pending for Ask to Buy); unlocking
+itself comes from `useEpisodesEntitlement` following CustomerInfo. Restore Purchases stays visible
+in every state, prices included or not; "Not now" is disabled while a purchase or restore runs. The strings live in `copy.ts` and are the coordinator's
+(Nick delegated them, bead comment of 2026-11-05); prices come from each package's
+`priceString` and are never written in code (`copy.test.ts` also holds the seed pack's forbidden
+terms against them). Order: the gate takes the root's one model check (`ShellActions.model`,
+goodparts-fzhh) and shows `EpisodeUnavailable` first, so nobody sees a paywall for something
+their phone cannot run; then the paywall; then `EpisodeScreen`.
 
 ## Extraction and the local store (goodparts-82q)
 `src/extract/` turns one week of notes into mentions and new people on the phone: detection with
@@ -103,7 +120,8 @@ included.
   only the sample week and "Delete everything" (goodparts-fzhh, decision 008) until
   goodparts-5uod. Notes covers the current week only; there is no list of past weeks yet.
 - The nightly wiring that calls `extractWeek` on saved notes (goodparts-vj8u).
-- The paywall around `EpisodeScreen` (goodparts-dsvh) and the recorded episode fixture.
+- The recorded episode fixture.
+- The privacy page `PAYWALL_LINKS.privacy` points at; the store build waits for it (and Nick's text).
 - Sentry source map upload: `SENTRY_DISABLE_AUTO_UPLOAD` is on in every profile.
 - Biome does not lint `modules/*/src` yet; the root `biome.json` covers `apps/roster/src` only.
 - The App Store Connect record and the `submit` block in `eas.json`: Nick.

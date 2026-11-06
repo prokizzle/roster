@@ -3,7 +3,6 @@ import { StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Root, type RootDeps, type ShellActions } from './src/app/Root';
-import { EpisodeScreen } from './src/episode/EpisodeScreen';
 import { AppShell, type TabScreens } from './src/navigation/AppShell';
 import { colors } from './src/navigation/colors';
 import { PlaceholderScreen } from './src/navigation/PlaceholderScreen';
@@ -11,6 +10,8 @@ import { NotesScreen } from './src/notes/NotesScreen';
 import { initSentry } from './src/observability/sentry';
 import { onDeviceProbe, openSystemSettings } from './src/onboarding';
 import { prefsStorage } from './src/onboarding/prefs-storage';
+import { EpisodeGate } from './src/paywall/EpisodeGate';
+import { configurePurchases } from './src/purchases/configure';
 import { SettingsScreen } from './src/settings/SettingsScreen';
 import { appStore } from './src/store/app-store';
 
@@ -18,15 +19,21 @@ import { appStore } from './src/store/app-store';
 // event and breadcrumb is rebuilt from an allowlist first (src/observability/scrub.ts).
 initSentry();
 
+// RevenueCat (goodparts-dsvh, decision 003): configured once at start with the public key alone, so
+// RevenueCat's anonymous id for this install is the app user id. Without EXPO_PUBLIC_RC_IOS_KEY
+// this is false and the episode stays locked.
+const purchasesConfigured = configurePurchases();
+
 const deps: RootDeps = { prefs: prefsStorage(), probe: onDeviceProbe, store: appStore, openSettings: openSystemSettings };
 
 // The four sections (goodparts-n4lq). Notes is typed or keyboard-dictated (goodparts-4h8f). Roster
-// is a placeholder until goodparts-xc4g; Settings is minimal until goodparts-5uod; the paywall
-// (goodparts-dsvh) wraps the episode. v1 has no sign-in (decision 007).
+// is a placeholder until goodparts-xc4g; Settings is minimal until goodparts-5uod. EpisodeGate
+// (goodparts-dsvh) orders the Episode tab: the Apple Intelligence fallback, then the paywall, then
+// the episode. v1 has no sign-in (decision 007).
 const screensFor = (actions: ShellActions): TabScreens => ({
   notes: () => <NotesScreen />,
   roster: () => <PlaceholderScreen title="Roster" />,
-  episode: () => <EpisodeScreen model={actions.model} onOpenSample={actions.openSample} onOpenSettings={actions.openSettings} />,
+  episode: () => <EpisodeGate purchasesConfigured={purchasesConfigured} model={actions.model} onOpenSample={actions.openSample} onOpenSettings={actions.openSettings} />,
   settings: () => <SettingsScreen onOpenSample={actions.openSample} onDeleteEverything={actions.deleteEverything} />,
 });
 

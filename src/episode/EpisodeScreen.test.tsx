@@ -9,18 +9,13 @@ vi.mock('../store/app-store', () => ({
 vi.mock('../../modules/foundation-models/src', () => ({ availability: vi.fn(), quotaUsage: vi.fn(), respond: vi.fn() }));
 vi.mock('../seed', () => ({ loadSeedPack: vi.fn() }));
 
-const { EpisodeScreen } = await import('./EpisodeScreen');
+const { EpisodeScreen, EpisodeUnavailable } = await import('./EpisodeScreen');
 
 describe('EpisodeScreen', () => {
-  it('waits while the model check runs', () => {
-    render(<EpisodeScreen model="checking" onOpenSample={vi.fn()} onOpenSettings={vi.fn()} />);
-    expect(screen.getByRole('progressbar')).toBeInTheDocument();
-  });
-
-  it('shows the Apple Intelligence fallback instead of writing, with Settings and the sample', async () => {
+  it('EpisodeUnavailable shows the Apple Intelligence fallback, with Settings, the sample and this week’s note count', async () => {
     const onOpenSample = vi.fn();
     const onOpenSettings = vi.fn();
-    render(<EpisodeScreen model="unavailable" onOpenSample={onOpenSample} onOpenSettings={onOpenSettings} />);
+    render(<EpisodeUnavailable onOpenSample={onOpenSample} onOpenSettings={onOpenSettings} />);
     expect(screen.getByRole('heading', { name: MODEL_UNAVAILABLE.title })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: MODEL_UNAVAILABLE.sample }));
     fireEvent.click(screen.getByRole('button', { name: MODEL_UNAVAILABLE.openSettings }));
@@ -29,9 +24,9 @@ describe('EpisodeScreen', () => {
     expect(await screen.findByText(noteCountRecap(2))).toBeInTheDocument();
   });
 
-  it('opens the shared store when the model is available', async () => {
+  it('opens the shared store and writes the week', async () => {
     const { openAppStore } = await import('../store/app-store');
-    render(<EpisodeScreen model="available" onOpenSample={vi.fn()} onOpenSettings={vi.fn()} />);
+    render(<EpisodeScreen />);
     expect(screen.getByText('Opening your roster')).toBeInTheDocument();
     await waitFor(() => expect(openAppStore).toHaveBeenCalled());
   });
