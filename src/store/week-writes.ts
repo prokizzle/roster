@@ -1,5 +1,5 @@
 import type { SqlDriver } from './driver';
-import type { NewMention, WeekStatus } from './roster-store';
+import type { NewMention, WeekFailureReason, WeekStatus } from './roster-store';
 
 /**
  * A week's note revision (goodparts-vj8u). Every note insert, edit or delete bumps it (migration
@@ -12,10 +12,12 @@ export function revisionQueries(driver: SqlDriver, now: () => string) {
       if (!row) throw new Error('week row missing');
       return row.revision;
     },
-    async markWeekIfUnchanged(weekId: string, revision: number, status: WeekStatus): Promise<boolean> {
-      await driver.run('UPDATE weeks SET status = ?, extracted_at = ? WHERE id = ? AND revision = ?', [
+    async markWeekIfUnchanged(weekId: string, revision: number, status: WeekStatus, failureReason?: WeekFailureReason): Promise<boolean> {
+      // The reason belongs to a failed mark only (goodparts-b7nw); any other mark clears it.
+      await driver.run('UPDATE weeks SET status = ?, extracted_at = ?, failure_reason = ? WHERE id = ? AND revision = ?', [
         status,
         status === 'extracted' ? now() : null,
+        status === 'failed' ? (failureReason ?? null) : null,
         weekId,
         revision,
       ]);

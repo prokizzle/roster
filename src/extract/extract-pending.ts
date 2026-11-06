@@ -1,5 +1,5 @@
 import { ContentBlockedError, FoundationModelsError } from '../../modules/foundation-models/src/errors';
-import type { NewMention, RosterStore, Week } from '../store/roster-store';
+import type { NewMention, RosterStore, Week, WeekFailureReason } from '../store/roster-store';
 import { ExtractionStoppedError, extractNotes, WeekTooLongError } from './chunked';
 import type { ExtractDeps, WeekExtraction } from './extract-week';
 
@@ -15,9 +15,9 @@ import type { ExtractDeps, WeekExtraction } from './extract-week';
 
 /**
  * Why a week failed, for the visible state: a guardrail or refusal, a week the model cannot hold
- * even in pieces (goodparts-kzmx), or any other model error.
+ * even in pieces (goodparts-kzmx), or any other model error. Stored with the week (goodparts-b7nw).
  */
-export type FailureReason = 'blocked' | 'tooLong' | 'model';
+export type FailureReason = WeekFailureReason;
 
 export interface WeekFailure {
   weekStartsOn: string;
@@ -47,7 +47,11 @@ export interface PendingDeps extends ExtractDeps {
    * which leaves that week pending. The nightly task's expiry and deadline and app teardown use it.
    */
   signal?: AbortSignal;
-  /** Also retry weeks that failed before (a "Try again", or the nightly run). */
+  /**
+   * Also retry weeks that failed before (a "Try again", or the nightly run), except a week too
+   * long to read: a retry of the same notes would split and shorten them again to the same end
+   * (goodparts-b7nw). Editing its notes sets it pending, and then it is read like any other.
+   */
   includeFailed?: boolean;
   /** Called before each week, with how many are done and how many there are. */
   onProgress?: (done: number, total: number) => void;
@@ -121,7 +125,7 @@ async function extractOnce(store: RosterStore, week: Week, deps: PendingDeps): P
     if (error instanceof ExtractionStoppedError) return { kind: 'stopped' };
     const reason = failureReason(error);
     if (reason === null) throw error;
-    return (await store.markWeekIfUnchanged(week.id, revision, 'failed')) ? { kind: 'failed', reason } : 'changed';
+    return (await store.markWeekIfUnchanged(week.id, revision, 'failed', reason)) ? { kind: 'failed', reason } : 'changed';
   }
   // Notes saved while the model ran: read them again rather than store people from stale text.
   if ((await store.weekRevision(week.id)) !== revision) return 'changed';
@@ -137,7 +141,8 @@ async function extractOneWeek(store: RosterStore, week: Week, deps: PendingDeps)
 }
 
 export async function extractPendingWeeks(store: RosterStore, deps: PendingDeps): Promise<PendingRunSummary> {
-  const wanted = (w: Week) => w.status === 'pending' || (deps.includeFailed === true && w.status === 'failed');
+  const retryable = (w: Week) => w.status === 'failed' && w.failureReason !== 'tooLong';
+  const wanted = (w: Week) => w.status === 'pending' || (deps.includeFailed === true && retryable(w));
   const weeks = (await store.listWeeks()).filter(wanted).sort((a, b) => a.startsOn.localeCompare(b.startsOn));
   const summary: PendingRunSummary = { extracted: [], failed: [], deferred: [], empty: [], cleared: [], stopped: false };
   for (const [done, week] of weeks.entries()) {

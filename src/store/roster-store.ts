@@ -27,6 +27,13 @@ export interface NewPerson {
 
 export type WeekStatus = 'pending' | 'extracted' | 'failed';
 
+/**
+ * Why a week failed: a guardrail or refusal, a week the model cannot hold even in pieces, or any
+ * other model error. Stored with the failed mark (migration 7, goodparts-b7nw) so a later launch
+ * knows which failures a retry can help.
+ */
+export type WeekFailureReason = 'blocked' | 'tooLong' | 'model';
+
 export interface Week {
   id: string;
   /** ISO date of the week's first day. */
@@ -35,6 +42,8 @@ export interface Week {
   extractedAt: string | null;
   /** Bumped by every note change (migration 4); read with the status in one row (goodparts-4uq0). */
   revision: number;
+  /** Set while `status` is `failed`; `null` otherwise, and for a week that failed before migration 7. */
+  failureReason: WeekFailureReason | null;
 }
 
 export interface NewMention {
@@ -93,8 +102,9 @@ export interface RosterStore {
   /**
    * Sets the week's status only if no note changed since `revision` was read; true when the week
    * now has that status at that revision. A note saved mid-extraction keeps the week pending.
+   * A `failed` mark stores why (goodparts-b7nw); any other mark clears the stored reason.
    */
-  markWeekIfUnchanged(weekId: string, revision: number, status: WeekStatus): Promise<boolean>;
+  markWeekIfUnchanged(weekId: string, revision: number, status: WeekStatus, failureReason?: WeekFailureReason): Promise<boolean>;
   mentionsForWeek(weekId: string): Promise<Mention[]>;
   mentionCounts(): Promise<MentionCount[]>;
   /** Writes or replaces the week's episode. */
@@ -151,7 +161,19 @@ interface WeekRow {
   status: WeekStatus;
   extracted_at: string | null;
   revision: number;
+  failure_reason: WeekFailureReason | null;
 }
+
+const WEEK_COLUMNS = 'id, starts_on, status, extracted_at, revision, failure_reason';
+
+const toWeek = (w: WeekRow): Week => ({
+  id: w.id,
+  startsOn: w.starts_on,
+  status: w.status,
+  extractedAt: w.extracted_at,
+  revision: w.revision,
+  failureReason: w.status === 'failed' ? w.failure_reason : null,
+});
 interface MentionRow {
   id: string;
   week_id: string;
@@ -227,8 +249,8 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
     // constraint on starts_on.
     async upsertWeek(startsOn) {
       const read = async () => {
-        const [w] = await driver.all<WeekRow>('SELECT id, starts_on, status, extracted_at, revision FROM weeks WHERE starts_on = ?', [startsOn]);
-        return w ? { id: w.id, startsOn: w.starts_on, status: w.status, extractedAt: w.extracted_at, revision: w.revision } : null;
+        const [w] = await driver.all<WeekRow>(`SELECT ${WEEK_COLUMNS} FROM weeks WHERE starts_on = ?`, [startsOn]);
+        return w ? toWeek(w) : null;
       };
       const existing = await read();
       if (existing) return existing;
@@ -241,11 +263,11 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
       return created;
     },
     async markWeek(weekId, status) {
-      await driver.run('UPDATE weeks SET status = ?, extracted_at = ? WHERE id = ?', [status, status === 'extracted' ? now() : null, weekId]);
+      await driver.run('UPDATE weeks SET status = ?, extracted_at = ?, failure_reason = NULL WHERE id = ?', [status, status === 'extracted' ? now() : null, weekId]);
     },
     async listWeeks() {
-      const rows = await driver.all<WeekRow>('SELECT id, starts_on, status, extracted_at, revision FROM weeks ORDER BY starts_on');
-      return rows.map((w) => ({ id: w.id, startsOn: w.starts_on, status: w.status, extractedAt: w.extracted_at, revision: w.revision }));
+      const rows = await driver.all<WeekRow>(`SELECT ${WEEK_COLUMNS} FROM weeks ORDER BY starts_on`);
+      return rows.map(toWeek);
     },
     async mentionsForWeek(weekId) {
       const rows = await driver.all<MentionRow>(

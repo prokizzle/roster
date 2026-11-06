@@ -6,7 +6,7 @@ import type { SqlDriver } from './driver';
  * `PRAGMA user_version`; a new version appends a step, never edits an old one. Nothing here is
  * synced anywhere: the wiki locks first names and notes to the phone.
  */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export const MIGRATIONS: readonly string[] = [
   `
@@ -113,6 +113,13 @@ export const MIGRATIONS: readonly string[] = [
     revision INTEGER NOT NULL,
     PRIMARY KEY (week_id, input_week_id)
   );
+  `,
+  // goodparts-b7nw: why a failed week failed, so the nightly run (a cold launch each night) can skip
+  // a week too long to read until its notes change, instead of re-splitting it every night. Read
+  // only while the week is failed; a note change sets it pending (the v4 triggers), which is the
+  // "notes changed" signal, so the triggers stay as they are.
+  `
+  ALTER TABLE weeks ADD COLUMN failure_reason TEXT;
   `,
 ];
 

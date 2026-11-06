@@ -86,7 +86,7 @@ describe('weeks and mentions', () => {
       { id: 'id-4', weekId: week.id, personId: null, label: 'the barista', relationship: '', context: 'laughed', valence: null, link: { kind: 'ambiguous', candidateIds: ['a', 'b'] } },
       { id: 'id-5', weekId: week.id, personId: null, label: 'Rhea', relationship: 'coworker', context: 'lunch', valence: -1, link: { kind: 'new' } },
     ]);
-    expect(await store.listWeeks()).toEqual([{ id: week.id, startsOn: '2026-10-26', status: 'extracted', extractedAt: '2026-11-02T20:00:00.000Z', revision: 0 }]);
+    expect(await store.listWeeks()).toEqual([{ id: week.id, startsOn: '2026-10-26', status: 'extracted', extractedAt: '2026-11-02T20:00:00.000Z', revision: 0, failureReason: null }]);
   });
 
   it('counts mentions per person across weeks', async () => {

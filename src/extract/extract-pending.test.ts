@@ -207,6 +207,34 @@ describe('extractPendingWeeks (goodparts-vj8u)', () => {
     expect((await extractPendingWeeks(store, { respond, nicknameExamples: [], includeFailed: true })).extracted).toEqual(['2026-11-02']);
   });
 
+  it('skips a tooLong week on a retry run until its notes change, and still retries other failures (goodparts-b7nw)', async () => {
+    const store = await freshStore();
+    const long = await weekWithNotes(store, '2026-10-26', 'Marcus.');
+    await weekWithNotes(store, '2026-11-02', 'Theo.');
+    let theoFails = true;
+    const { respond, calls } = namesRespond({
+      throwOn: (p) => (p.includes('Marcus') ? new ContextSizeExceededError('too big') : p.includes('Theo') && theoFails ? new RateLimitedError('slow', null) : null),
+    });
+    const first = await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    expect(first.failed).toEqual([
+      { weekStartsOn: '2026-10-26', reason: 'tooLong' },
+      { weekStartsOn: '2026-11-02', reason: 'model' },
+    ]);
+    theoFails = false;
+    calls.length = 0;
+    const second = await extractPendingWeeks(store, { respond, nicknameExamples: [], includeFailed: true });
+    expect(second.extracted).toEqual(['2026-11-02']);
+    expect(second.failed).toEqual([]);
+    expect(calls.some((c) => c.prompt.includes('Marcus'))).toBe(false);
+    expect(await statusOf(store, '2026-10-26')).toBe('failed');
+    // Its notes change: the week is pending again and is read.
+    await store.addNote(long.id, '2026-10-27', 'Rhea.');
+    calls.length = 0;
+    const third = await extractPendingWeeks(store, { respond, nicknameExamples: [], includeFailed: true });
+    expect(third.failed).toEqual([{ weekStartsOn: '2026-10-26', reason: 'tooLong' }]);
+    expect(calls.some((c) => c.prompt.includes('Marcus'))).toBe(true);
+  });
+
   it('stops between weeks when aborted, leaving the rest pending', async () => {
     const store = await freshStore();
     await weekWithNotes(store, '2026-10-26', 'Theo.');

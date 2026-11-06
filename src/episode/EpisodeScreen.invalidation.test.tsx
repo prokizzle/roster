@@ -13,7 +13,7 @@ import { sharedStore } from '../store/shared-store';
  */
 
 const theo: StoredPerson = { id: 'p1', knownAs: 'Theo', nickname: 'Deadlift Spotter', kind: 'roster', firstName: 'Theo', aliases: [], traits: [], pickedAt: null, archivedAt: null };
-const week: Week = { id: 'w1', startsOn: '2026-11-02', status: 'extracted', extractedAt: '2026-11-03T20:00:00.000Z', revision: 1 };
+const week: Week = { id: 'w1', startsOn: '2026-11-02', status: 'extracted', extractedAt: '2026-11-03T20:00:00.000Z', revision: 1, failureReason: null };
 const note: Note = { id: 'n1', weekId: 'w1', writtenOn: '2026-11-03', text: 'Gym with Theo.', createdAt: '2026-11-03T19:00:00.000Z', updatedAt: '2026-11-03T19:00:00.000Z' };
 const mention: Mention = { id: 'm1', weekId: 'w1', personId: 'p1', label: 'Theo', relationship: '', context: 'gym', valence: 0.5, link: { kind: 'linked', personId: 'p1' } };
 const episode: StoredEpisode = { weekId: 'w1', title: 'Spotter Season', text: 'Spotter Season\n\nDeadlift Spotter moved up.', path: 'onDevice', writtenAt: '2026-11-03T21:00:00.000Z', inputs: [{ weekId: 'w1', revision: 1 }] };

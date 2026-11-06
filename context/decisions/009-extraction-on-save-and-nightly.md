@@ -22,6 +22,12 @@ nightly BGProcessingTask (decision 002) had no handler.
   "Sam from work" and "Sam from the gym" stay two. A week that cannot fit even one shortened note
   fails as `tooLong`, with no "Try again": a retry would fail the same way, and editing its notes
   reopens it. When other weeks failed for a reason a retry can fix, theirs is the reason shown.
+  The reason is stored with the failed mark (`weeks.failure_reason`, migration 7, goodparts-b7nw),
+  so a retry run, the nightly one above all (a cold launch each night, with nothing remembered
+  from the last), skips a `tooLong` week instead of splitting and shortening the same notes to the
+  same end again, and still retries `blocked` and `model` weeks. A note change sets the week
+  pending (migration 4), and a pending week is read whatever it failed as. A week that failed
+  before migration 7 has no stored reason, counts as `model`, and is retried once, which stores it.
 - `tooLong` is kept for overflows a shorter note can fix. The resolution call lists the whole
   stored roster, so a big roster can overflow it when the note fits (goodparts-xa7f): it is then
   asked over each half of the roster, down to one person. Over parts an answer is a candidate,

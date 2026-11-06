@@ -1,8 +1,8 @@
 import type { NightlyHandlerResult } from '../../modules/foundation-models/src/nightly-types';
 import type { Availability, ModelTarget } from '../../modules/foundation-models/src/types';
-import type { RosterStore } from '../store/roster-store';
+import type { RosterStore, Week } from '../store/roster-store';
 import { type SharedStore, StoreResetError } from '../store/shared-store';
-import { extractPendingWeeks, type FailureReason, type PendingRunSummary } from './extract-pending';
+import { extractPendingWeeks, type FailureReason } from './extract-pending';
 import type { Respond } from './extract-week';
 
 /**
@@ -72,13 +72,14 @@ const failedResult = (reason: ExtractionFailure): NightlyHandlerResult => ({ out
 const REASON_ORDER: readonly FailureReason[] = ['model', 'blocked', 'tooLong'];
 
 /**
- * Why each still-failed week failed, across runs: a request skips failed weeks, so this run's
- * summary alone cannot say what an older failure was. A week failed before this launch has no
- * remembered reason and counts as `model`, which offers "Try again" (a retry then names it).
- * Of the weeks with the shown reason, the newest is named: the current week when it is one.
+ * The store says why each still-failed week failed (goodparts-b7nw), across runs and launches: a
+ * request skips failed weeks, so this run's summary alone cannot say what an older failure was.
+ * A week that failed before the reason was stored (schema 6) counts as `model`, which offers
+ * "Try again" (a retry then stores it). Of the weeks with the shown reason, the newest is named:
+ * the current week when it is one.
  */
-function failedWeek(known: ReadonlyMap<string, FailureReason>, failedWeeks: readonly string[]): { reason: FailureReason; weekStartsOn: string } | null {
-  const failures = failedWeeks.map((startsOn) => ({ weekStartsOn: startsOn, reason: known.get(startsOn) ?? 'model' }));
+function failedWeek(weeks: readonly Week[]): { reason: FailureReason; weekStartsOn: string } | null {
+  const failures = weeks.filter((w) => w.status === 'failed').map((w) => ({ weekStartsOn: w.startsOn, reason: w.failureReason ?? 'model' }));
   const reason = REASON_ORDER.find((r) => failures.some((f) => f.reason === r));
   if (reason === undefined) return null;
   const newest = failures.filter((f) => f.reason === reason).reduce((a, b) => (b.weekStartsOn > a.weekStartsOn ? b : a));
@@ -131,7 +132,6 @@ function singleFlight(runOnce: (options: RunOptions) => Promise<NightlyHandlerRe
 
 export function createExtractionRunner(deps: ExtractionRunnerDeps): ExtractionRunner {
   let state: ExtractionState = { kind: 'idle', extractedRuns: 0 };
-  let reasons = new Map<string, FailureReason>();
   const listeners = new Set<() => void>();
 
   const setState = (next: ExtractionState): void => {
@@ -152,12 +152,9 @@ export function createExtractionRunner(deps: ExtractionRunnerDeps): ExtractionRu
     }
   };
 
-  const finish = async (store: RosterStore, summary: PendingRunSummary, extractedRuns: number): Promise<NightlyHandlerResult> => {
-    // The store decides which weeks are still failed; this run's failures update their reasons.
-    const failedWeeks = (await store.listWeeks()).filter((w) => w.status === 'failed').map((w) => w.startsOn);
-    const updated = new Map([...reasons, ...summary.failed.map((f) => [f.weekStartsOn, f.reason] as const)]);
-    reasons = new Map(failedWeeks.flatMap((startsOn) => (updated.has(startsOn) ? [[startsOn, updated.get(startsOn) as FailureReason] as const] : [])));
-    const failure = failedWeek(reasons, failedWeeks);
+  const finish = async (store: RosterStore, extractedRuns: number): Promise<NightlyHandlerResult> => {
+    // The store decides which weeks are still failed, and why: this run's marks are already in it.
+    const failure = failedWeek(await store.listWeeks());
     if (failure === null) {
       setState({ kind: 'idle', extractedRuns });
       return COMPLETED;
@@ -180,7 +177,7 @@ export function createExtractionRunner(deps: ExtractionRunnerDeps): ExtractionRu
         return COMPLETED;
       }
       setState({ kind: 'running', done: 0, total: 0, extractedRuns: state.extractedRuns });
-      const summary = await extractPendingWeeks(store, {
+      await extractPendingWeeks(store, {
         respond: deps.respond,
         nicknameExamples: deps.nicknameExamples(),
         includeFailed: options.includeFailed,
@@ -190,7 +187,7 @@ export function createExtractionRunner(deps: ExtractionRunnerDeps): ExtractionRu
           changed = true;
         },
       });
-      return await finish(store, summary, extractedRuns());
+      return await finish(store, extractedRuns());
     } catch (error) {
       if (await wasReset(error, store)) {
         idle();

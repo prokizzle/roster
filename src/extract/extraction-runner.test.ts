@@ -173,6 +173,55 @@ describe('createExtractionRunner (goodparts-vj8u)', () => {
     expect(runner.getState()).toMatchObject({ kind: 'failed', reason: 'tooLong' });
   });
 
+  it('two nightly runs without a restart: the second makes no model call for the tooLong week, and still retries a model failure (goodparts-b7nw)', async () => {
+    const { store } = await setup();
+    const next = await store.upsertWeek('2026-11-09');
+    await store.addNote(next.id, '2026-11-10', 'Rhea at dinner.');
+    let rheaFails = true;
+    const prompts: string[] = [];
+    const runner = createExtractionRunner({
+      store: sharedStore(async () => store, async () => {}),
+      respond: (async <T>(req: RespondRequest): Promise<RespondResult<T>> => {
+        prompts.push(req.prompt);
+        // Keyed on each week's note text: the stub's detection answer names Theo for any week.
+        if (req.prompt.includes('Gym with Theo.')) throw new ContextSizeExceededError('too big');
+        if (req.prompt.includes('Rhea at dinner.') && rheaFails) throw new RateLimitedError('slow', null);
+        return okRespond()(req);
+      }) as Respond,
+      availability: available,
+      nicknameExamples: () => [],
+      reportError: vi.fn(),
+    });
+    expect(await runner.runNow(new AbortController().signal)).toEqual({ outcome: 'failed', detail: 'model' });
+    expect(prompts.some((p) => p.includes('Gym with Theo.'))).toBe(true);
+    rheaFails = false;
+    prompts.length = 0;
+    expect(await runner.runNow(new AbortController().signal)).toEqual({ outcome: 'failed', detail: 'tooLong' });
+    expect(prompts.some((p) => p.includes('Gym with Theo.'))).toBe(false);
+    expect(prompts.some((p) => p.includes('Rhea at dinner.'))).toBe(true);
+    expect(runner.getState()).toMatchObject({ kind: 'failed', reason: 'tooLong', weekStartsOn: '2026-11-02' });
+  });
+
+  it('knows why a week failed before this launch, so a fresh runner skips a tooLong week too (goodparts-b7nw)', async () => {
+    const { store } = await setup({ respond: okRespond(() => new ContextSizeExceededError('too big')) });
+    const first = createExtractionRunner({ store: sharedStore(async () => store, async () => {}), respond: okRespond(() => new ContextSizeExceededError('too big')), availability: available, nicknameExamples: () => [], reportError: vi.fn() });
+    await first.request();
+    let calls = 0;
+    const relaunched = createExtractionRunner({
+      store: sharedStore(async () => store, async () => {}),
+      respond: okRespond(() => {
+        calls += 1;
+        return null;
+      }),
+      availability: available,
+      nicknameExamples: () => [],
+      reportError: vi.fn(),
+    });
+    expect(await relaunched.runNow(new AbortController().signal)).toEqual({ outcome: 'failed', detail: 'tooLong' });
+    expect(calls).toBe(0);
+    expect(relaunched.getState()).toMatchObject({ kind: 'failed', reason: 'tooLong', weekStartsOn: '2026-11-02' });
+  });
+
   it('retries failed weeks on retry() and clears the failure', async () => {
     let fail = true;
     const { runner } = await setup({ respond: okRespond(() => (fail ? new RateLimitedError('slow', null) : null)) });
