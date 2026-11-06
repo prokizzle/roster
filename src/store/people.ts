@@ -1,4 +1,4 @@
-import { type EpisodePerson, storedNameTerms } from '../episode/names';
+import { type EpisodePerson, nicknameCarriesName, showsNickname } from '../episode/names';
 import { looksLikeRealName } from '../seed/real-name';
 import type { SqlDriver } from './driver';
 
@@ -81,18 +81,12 @@ async function nameSources(driver: SqlDriver): Promise<EpisodePerson[]> {
   }));
 }
 
-/**
- * True when a word of the nickname is a stored name: anyone's first name, or a name-shaped word in
- * a label or alias ("Zorvath the climber" with no first name stored). Every nickname-only surface
- * would show it, and the scrubber would mask it.
- */
-function containsStoredName(nickname: string, people: readonly EpisodePerson[]): boolean {
-  const names = new Set(storedNameTerms(people).map((t) => t.term.toLowerCase().replace(/’/g, "'")));
-  return nickname
-    .toLowerCase()
-    .replace(/’/g, "'")
-    .split(/[^\p{L}\p{N}'-]+/u)
-    .some((w) => w.length > 0 && names.has(w));
+/** Deletes stored episodes whose title or text shows `nickname` as words of its own, in any casing. */
+async function dropEpisodesShowing(driver: SqlDriver, nickname: string): Promise<void> {
+  const rows = await driver.all<{ week_id: string; title: string; text: string }>('SELECT week_id, title, text FROM episodes');
+  for (const r of rows) {
+    if (showsNickname(r.title, nickname) || showsNickname(r.text, nickname)) await driver.run('DELETE FROM episodes WHERE week_id = ?', [r.week_id]);
+  }
 }
 
 export function peopleQueries(driver: SqlDriver, now: () => string) {
@@ -105,7 +99,12 @@ export function peopleQueries(driver: SqlDriver, now: () => string) {
       const clean = checkNickname(nickname);
       const people = await nameSources(driver);
       if (!people.some((p) => p.id === personId)) throw new PersonMissingError();
-      if (containsStoredName(clean, people)) throw new NicknameError('real-name');
+      if (nicknameCarriesName(clean, people)) throw new NicknameError('real-name');
+      const previous = people.find((p) => p.id === personId)?.nickname ?? null;
+      // An episode that still shows a name-carrying nickname (one saved before goodparts-a81z) can no
+      // longer be caught by the name check once that nickname is gone: drop it first, so a failure
+      // leaves the nickname in place and a retry still finds the episode.
+      if (previous !== null && nicknameCarriesName(previous, people)) await dropEpisodesShowing(driver, previous);
       const changed = await driver.all<{ id: string }>('UPDATE people SET nickname = ?, updated_at = ? WHERE id = ? RETURNING id', [clean, now(), personId]);
       if (changed.length === 0) throw new PersonMissingError();
     },

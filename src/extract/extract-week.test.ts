@@ -117,6 +117,15 @@ describe('extractWeek', () => {
     expect(out.newPeople[0]).toMatchObject({ knownAs: 'Marcus', kind: 'roster', nickname: 'Night Shift', traits: ['calm'] });
   });
 
+  it('picks a nickname against the stored name, not the reworded label (goodparts-a81z)', async () => {
+    const { respond } = fakeRespond({
+      detection: detection([person('Zorvath')]),
+      enrichment: { people: [{ label: 'the climber', rosterKind: 'roster', firstName: '', nicknames: ['Zorvath Fan', 'Chalk Bag'], traits: [] }] },
+    });
+    const out = await extractWeek('text', [], { respond, nicknameExamples: [] });
+    expect(out.newPeople[0]).toMatchObject({ knownAs: 'Zorvath', nickname: 'Chalk Bag' });
+  });
+
   it('keeps a detected relationship out of the aliases, so "my friend" stays open later', async () => {
     const { respond } = fakeRespond({ detection: detection([person('Priya', { relationship: 'friend' })]), enrichment: { people: [] } });
     const out = await extractWeek('text', [], { respond, nicknameExamples: [] });

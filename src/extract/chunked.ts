@@ -1,4 +1,5 @@
 import { ContextSizeExceededError } from '../../modules/foundation-models/src/errors';
+import { nicknameCarriesName } from '../episode/names';
 import { type Note, weekNotesText } from '../store/notes';
 import type { NewPerson } from '../store/roster-store';
 import { type ExtractDeps, type ExtractedMention, extractWeek, type Usage, type WeekExtraction } from './extract-week';
@@ -69,16 +70,18 @@ const allFit = (known: ProvisionalPerson, labels: readonly string[]): boolean =>
  */
 const mergePerson = (known: NewPerson, later: NewPerson, labels: readonly string[]): NewPerson => {
   const firstName = known.firstName ?? later.firstName;
-  // As parseEnrichment does: a nickname equal to the first name would let the name through every
-  // nickname-only surface, the episode prompt among them.
-  const safe = (n: string | null): n is string => n !== null && n.toLowerCase() !== firstName?.toLowerCase();
+  const aliases = union(known.aliases, labels);
+  // As parseEnrichment does (goodparts-a81z): a nickname carrying the merged person's first name or
+  // a name in their labels would let it through every nickname-only surface, the episode prompt among them.
+  const self = { id: 'self', knownAs: known.knownAs, nickname: null, firstName, aliases };
+  const safe = (n: string | null): n is string => n !== null && !nicknameCarriesName(n, [self]);
   return {
     ...known,
     kind: known.kind === 'other' ? later.kind : known.kind,
     nickname: [known.nickname, later.nickname].find(safe) ?? null,
     firstName,
     traits: unionIgnoringCase(known.traits, later.traits).slice(0, MAX_TRAITS),
-    aliases: union(known.aliases, labels),
+    aliases,
   };
 };
 

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { ContentBlockedError } from '../../modules/foundation-models/src/errors';
 import type { RespondResult } from '../../modules/foundation-models/src/types';
 import { recordingRespond } from './test/recording-respond';
 import { loadSeedPack } from '../seed';
@@ -34,6 +35,73 @@ async function seeded(now: () => string = () => '2026-11-03T00:00:00.000Z'): Pro
 }
 
 describe('weeklyEpisode', () => {
+  /** A week whose only cast-worthy nickname carries a first name, as extraction could have stored it (goodparts-a81z). */
+  async function leakyWeek(): Promise<RosterStore> {
+    let n = 0;
+    const store = await openRosterStore(nodeSqliteDriver(), { newId: () => `id-${++n}`, now: () => '2026-11-03T00:00:00.000Z' });
+    const zorvath = await store.addPerson({ knownAs: 'Zorvath from the gym', kind: 'roster', nickname: "Zorvath's Shadow", firstName: 'Zorvath', traits: [], aliases: [] });
+    const quelby = await store.addPerson({ knownAs: 'the bassist', kind: 'roster', nickname: 'Ann Arbor', firstName: 'Quelby Ann', traits: [], aliases: [] });
+    const brindle = await store.addPerson({ knownAs: 'Brindle the barista', kind: 'roster', nickname: 'Oat Milk', firstName: null, traits: [], aliases: [] });
+    const week = await store.upsertWeek('2026-09-14');
+    const m = (personId: string) => ({ label: 'x', relationship: '', context: 'notes', valence: 0.5, link: { kind: 'linked' as const, personId } });
+    await store.addMentions(week.id, [m(zorvath.id), m(zorvath.id), m(quelby.id), m(brindle.id)]);
+    await store.markWeek(week.id, 'extracted');
+    return store;
+  }
+  const NAMES = /zorvath|quelby|\bann\b|brindle/i;
+
+  it('never casts a nickname that carries a first name: not in the prompt, the share text or the standings', async () => {
+    const store = await leakyWeek();
+    const d = { ...deps(), ...recordingRespond(async () => {
+      const json = { title: "Zorvath's Shadow Returns", episode: 'Ann Arbor and Oat Milk had a week.' };
+      return { content: JSON.stringify(json), json, inputTokens: 1, outputTokens: 1, seconds: 1 };
+    }) };
+    const { episode } = await weeklyEpisode(store, '2026-09-14', d);
+    expect(d.calls[0].prompt).not.toMatch(NAMES);
+    expect(episode.title).not.toMatch(NAMES);
+    expect(episode.text).not.toMatch(NAMES);
+    expect(episode.text).toContain('1. Oat Milk');
+    await store.close();
+  });
+
+  it('keeps the template recap free of first names too, after a refusal', async () => {
+    const store = await leakyWeek();
+    const d = { ...deps(), ...recordingRespond(async () => {
+      throw new ContentBlockedError('refusal', 'no');
+    }) };
+    const { episode } = await weeklyEpisode(store, '2026-09-14', d);
+    expect(episode.text).not.toMatch(NAMES);
+    expect(episode.text).toContain('Oat Milk');
+    await store.close();
+  });
+
+  it('rewrites an episode saved before the fix when it carries a stored name', async () => {
+    const store = await leakyWeek();
+    const week = (await store.listWeeks()).find((w) => w.startsOn === '2026-09-14');
+    if (!week) throw new Error('week missing');
+    // Saved with the week's current revision, so only the name check can call it stale.
+    await store.saveEpisode(week.id, { title: "Zorvath's Shadow Returns", text: "Zorvath's Shadow Returns\n\n1. Zorvath's Shadow, new", path: 'onDevice', inputs: [{ weekId: week.id, revision: week.revision }] });
+    const d = deps();
+    const again = await weeklyEpisode(store, '2026-09-14', d);
+    expect(again.source).toBe('written');
+    expect(again.episode.text).not.toMatch(NAMES);
+    expect(d.calls).toHaveLength(1);
+    await store.close();
+  });
+
+  it('writes nothing when every mentioned nickname carries a first name', async () => {
+    let n = 0;
+    const store = await openRosterStore(nodeSqliteDriver(), { newId: () => `id-${++n}`, now: () => '2026-11-03T00:00:00.000Z' });
+    const zorvath = await store.addPerson({ knownAs: 'the climber', kind: 'roster', nickname: 'zorvath-fan', firstName: 'Zorvath', traits: [], aliases: [] });
+    const week = await store.upsertWeek('2026-09-14');
+    await store.addMentions(week.id, [{ label: 'x', relationship: '', context: 'notes', valence: 0, link: { kind: 'linked', personId: zorvath.id } }]);
+    await store.markWeek(week.id, 'extracted');
+    const d = deps();
+    await expect(weeklyEpisode(store, '2026-09-14', d)).rejects.toBeInstanceOf(EmptyCastError);
+    expect(d.calls).toHaveLength(0);
+    await store.close();
+  });
+
   it('writes the week from the store, scrubs it, saves it, and returns the saved copy next time', async () => {
     const store = await seeded();
     const d = deps();

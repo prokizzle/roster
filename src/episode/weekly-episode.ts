@@ -2,6 +2,7 @@ import { EPISODE_COPY } from '../copy';
 import type { EpisodeInput, Mention, RosterStore, StoredEpisode, Week } from '../store/roster-store';
 import { type CurrentInput, episodeInputsChanged } from './episode-inputs';
 import type { EpisodeProgress } from './path';
+import { findStoredNames, shownNickname } from './names';
 import { buildEpisodeInput } from './standings';
 import { type WriteEpisodeDeps, writeEpisode } from './write-episode';
 
@@ -66,16 +67,20 @@ export async function weeklyEpisode(store: RosterStore, weekStartsOn: string, de
   // any mentions (goodparts-4uq0): a note saved or an extraction landing after that read leaves a
   // revision or a stamp past what is saved here, so the next read rewrites.
   const inputs: CurrentInput[] = [week, ...(previous ? [previous] : []), ...earlier].map((w) => ({ weekId: w.id, revision: w.revision, extractedAt: w.extractedAt }));
-  // A stored episode is reused until any week it read changes: its own, last week's or an earlier one.
-  const stored = await store.episodeForWeek(week.id);
-  if (stored && !episodeInputsChanged(stored, inputs)) return { episode: stored, source: 'stored' };
-
   const people = await store.listPeople();
+  // A stored episode is reused until any week it read changes, or while it carries a stored name:
+  // one saved before a nickname that carries a name was hidden (goodparts-a81z).
+  const stored = await store.episodeForWeek(week.id);
+  if (stored && !episodeInputsChanged(stored, inputs) && findStoredNames(`${stored.title}\n${stored.text}`, people).length === 0) return { episode: stored, source: 'stored' };
+
+  // A nickname carrying a stored name is never cast (goodparts-a81z): the person counts as unnamed,
+  // so no prompt, recap or standings line carries it. The scrub still reads the stored people.
+  const castable = people.map((p) => ({ ...p, nickname: shownNickname(p, people) }));
   const mentionsOf = (w: Week): Promise<Mention[]> => store.mentionsForWeek(w.id);
   const thisWeek = await mentionsOf(week);
   const lastWeek = previous ? await mentionsOf(previous) : null;
   const earlierWeeks = await Promise.all(earlier.map(mentionsOf));
-  const input = buildEpisodeInput({ weekStartsOn, people, thisWeek, lastWeek, earlierWeeks });
+  const input = buildEpisodeInput({ weekStartsOn, people: castable, thisWeek, lastWeek, earlierWeeks });
   if (input.cast.length === 0) throw new EmptyCastError(weekStartsOn);
 
   const written = await writeEpisode(input, people, deps);

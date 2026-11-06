@@ -25,15 +25,16 @@ const CHANGE_MESSAGE: Record<Undoable['kind'], string> = {
   unpick: ROSTER.unpicked,
 };
 
-function PersonRow({ person, onOpen }: { person: StoredPerson; onOpen(): void }) {
+function PersonRow({ person, everyone, onOpen }: { person: StoredPerson; everyone: readonly StoredPerson[]; onOpen(): void }) {
+  const name = displayName(person, everyone);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={displayName(person)} onPress={onOpen} style={styles.person}>
-      <Text style={styles.personName}>{displayName(person)}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={onOpen} style={styles.person}>
+      <Text style={styles.personName}>{name}</Text>
     </Pressable>
   );
 }
 
-function Section({ title, people, onOpen }: { title: string; people: readonly StoredPerson[]; onOpen(id: string): void }) {
+function Section({ title, people, everyone, onOpen }: { title: string; people: readonly StoredPerson[]; everyone: readonly StoredPerson[]; onOpen(id: string): void }) {
   if (people.length === 0) return null;
   return (
     <View style={styles.section}>
@@ -41,7 +42,7 @@ function Section({ title, people, onOpen }: { title: string; people: readonly St
         {title}
       </Text>
       {people.map((p) => (
-        <PersonRow key={p.id} person={p} onOpen={() => onOpen(p.id)} />
+        <PersonRow key={p.id} person={p} everyone={everyone} onOpen={() => onOpen(p.id)} />
       ))}
     </View>
   );
@@ -146,10 +147,10 @@ export function RosterView({ state, lastChange, onRename, onPick, onUnpick, onUn
           {ROSTER.title}
         </Text>
         {state.people.length === 0 && <Text style={styles.body}>{ROSTER.empty}</Text>}
-        <Section title={ROSTER.sections.picked} people={sections.picked ? [sections.picked] : []} onOpen={setOpenId} />
-        <Section title={ROSTER.sections.open} people={sections.open} onOpen={setOpenId} />
-        <Section title={ROSTER.sections.others} people={sections.others} onOpen={setOpenId} />
-        <Section title={ROSTER.sections.archived} people={sections.archived} onOpen={setOpenId} />
+        <Section title={ROSTER.sections.picked} people={sections.picked ? [sections.picked] : []} everyone={state.people} onOpen={setOpenId} />
+        <Section title={ROSTER.sections.open} people={sections.open} everyone={state.people} onOpen={setOpenId} />
+        <Section title={ROSTER.sections.others} people={sections.others} everyone={state.people} onOpen={setOpenId} />
+        <Section title={ROSTER.sections.archived} people={sections.archived} everyone={state.people} onOpen={setOpenId} />
       </ScrollView>
       {bar}
     </View>

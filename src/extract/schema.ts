@@ -1,3 +1,4 @@
+import { nicknameCarriesName } from '../episode/names';
 import { containsTerm, isTitleCaseNickname, loadSeedPack } from '../seed';
 import { looksLikeRealName } from '../seed/real-name';
 
@@ -155,7 +156,8 @@ function cleanTraits(raw: unknown, standings: readonly string[]): string[] {
 }
 
 /** Nicknames that pass the seed pack's bar: Title Case, no forbidden term, not shaped like a real name. */
-function cleanNicknames(raw: unknown): string[] {
+/** `carriesName` drops a nickname holding the person's own name before the cap counts it. */
+function cleanNicknames(raw: unknown, carriesName: (nickname: string) => boolean): string[] {
   if (!Array.isArray(raw)) return [];
   const { forbiddenTerms } = loadSeedPack();
   const out: string[] = [];
@@ -163,6 +165,7 @@ function cleanNicknames(raw: unknown): string[] {
     const n = text(item);
     if (!n || !isTitleCaseNickname(n) || looksLikeRealName(n) !== null) continue;
     if (forbiddenTerms.some((term) => containsTerm(n, term))) continue;
+    if (carriesName(n)) continue;
     if (out.some((o) => o.toLowerCase() === n.toLowerCase())) continue;
     out.push(n);
     if (out.length === NICKNAMES_PER_PERSON) break;
@@ -179,12 +182,14 @@ export function parseEnrichment(payload: unknown, standings: readonly string[]):
     .map((p) => {
       const kind = text(p.rosterKind).toLowerCase();
       const firstName = text(p.firstName);
+      const self = { id: 'self', knownAs: text(p.label), nickname: null, firstName: firstName || null, aliases: [] };
       return {
         label: text(p.label),
         rosterKind: (ROSTER_KINDS as readonly string[]).includes(kind) ? (kind as RosterKind) : 'other',
         firstName: firstName.length > 0 ? firstName : null,
-        // A nickname equal to the first name would let the name through every nickname-only surface.
-        nicknames: cleanNicknames(p.nicknames).filter((n) => n.toLowerCase() !== firstName.toLowerCase()),
+        // A nickname carrying the first name or a name in the label would let it through every
+        // nickname-only surface (goodparts-a81z): "Zorvath's Spotter", "zorvath-fan", "Ann Arbor".
+        nicknames: cleanNicknames(p.nicknames, (n) => nicknameCarriesName(n, [self])),
         traits: cleanTraits(p.traits, standings),
       };
     })

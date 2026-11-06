@@ -108,7 +108,11 @@ pack's tone as instructions (`prompt.ts`). `path.ts` picks Private Cloud Compute
 under quota, else the device, and falls back to the device on a PCC error or a 20 s deadline.
 `names.ts` scrubs every stored first name from the answer before it is rendered or saved
 (`episodes` table, schema v2, with the weeks it read at their revisions in `episode_inputs`, schema
-v6; `episode-inputs.ts` decides when the saved copy is stale, goodparts-4uq0). A refusal from the device model becomes the template recap
+v6; `episode-inputs.ts` decides when the saved copy is stale, goodparts-4uq0). `nicknameCarriesName`
+is the one check for a nickname holding a stored name (whole, possessive, hyphenated, any case, or
+one word of a multi-word first name): rename refuses such a nickname, enrichment drops it, and the
+Roster tab and the episode cast treat the person as unnamed (`shownNickname`, goodparts-a81z). A
+saved episode that carries a stored name is written again. A refusal from the device model becomes the template recap
 (`template.ts`: one voiced sentence per standing, from the standings alone), stored and shared like
 any episode, never an error (decision 010). `EpisodeScreen` is the Episode tab: progress while
 writing, the text and a share sheet when ready. Decision 005. Episode fixtures are not recorded yet

@@ -17,11 +17,13 @@ never a streak, and screens show nicknames only, with first names stored private
   name in them with that person's nickname, or "someone", before display; the store keeps the original.
 - The list reloads when the tab comes on screen and when extraction finishes a run while it is open.
 - Rename trims the nickname and refuses an empty one, one over 40 characters, one
-  `looksLikeRealName` flags, or one with a word that is a stored name: anyone's first name, or a
-  name-shaped word in a label or alias (`storedNameTerms`, any case). The old nickname is not kept
-  as an alias. Aliases are the writer's labels and feed the name scrubber, which would mask the
-  nickname after an undo. A note that still uses an old nickname links by the other rules or goes
-  to the resolution call.
+  `looksLikeRealName` flags, or one that carries a stored name: anyone's first name or one word
+  of it, or a name-shaped word in a label or alias, in any case, possessive or hyphenated
+  (`nicknameCarriesName`). A stored nickname that carries one, from extraction or an undo, is
+  shown as the placeholder (`ROSTER.unnamed`) and never cast in an episode (goodparts-a81z). The
+  old nickname is not kept as an alias. Aliases are the writer's labels and feed the name
+  scrubber, which would mask the nickname after an undo. A note that still uses an old nickname
+  links by the other rules or goes to the resolution call.
 - Pick applies to `kind = 'roster'` only. One UPDATE sets `picked_at` on that person and
   `archived_at` on every other roster person, so the pick and the archive cannot commit apart on the
   shared connection. A second pick replaces the first. Undo pick clears both columns across the

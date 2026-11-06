@@ -18,8 +18,14 @@ const p = (id: string, over: Partial<StoredPerson> = {}): StoredPerson => ({
 
 describe('roster sections (goodparts-xc4g)', () => {
   it('shows the nickname, or the placeholder, never the first name or label', () => {
-    expect(displayName(p('a'))).toBe('nick a');
-    expect(displayName(p('b', { nickname: null }))).toBe(ROSTER.unnamed);
+    const people = [p('a'), p('b', { nickname: null })];
+    expect(displayName(people[0], people)).toBe('nick a');
+    expect(displayName(people[1], people)).toBe(ROSTER.unnamed);
+  });
+
+  it('shows the placeholder for a nickname that carries anyone’s stored name (goodparts-a81z)', () => {
+    const people = [p('a', { nickname: "Zorvath's Shadow" }), p('b', { knownAs: 'Brindle the barista', firstName: null, nickname: 'Oat Milk' }), p('c', { nickname: 'Brindle Bean' })];
+    expect(people.map((person) => displayName(person, people))).toEqual([ROSTER.unnamed, 'Oat Milk', ROSTER.unnamed]);
   });
 
   it('splits picked, open, archived roster people and everyone else', () => {

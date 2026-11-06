@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors } from '../navigation/colors';
-import { scrubStoredNames } from '../episode/names';
+import { scrubStoredNames, shownNickname } from '../episode/names';
 import { NICKNAME_MAX_CHARS, type HistoryEntry } from '../store/people';
 import type { StoredPerson } from '../store/roster-store';
 import { ROSTER, weekOf } from '../copy';
@@ -76,7 +76,7 @@ export function PersonDetail({ person, people, busy, onBack, onRename, onPick, o
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <TextButton label={ROSTER.back} onPress={onBack} />
       <Text role="heading" aria-level={1} style={styles.name}>
-        {displayName(person)}
+        {displayName(person, people)}
       </Text>
       <Text style={styles.meta}>
         {ROSTER.kinds[person.kind]}
@@ -85,7 +85,7 @@ export function PersonDetail({ person, people, busy, onBack, onRename, onPick, o
 
       {draft === null ? (
         <View style={styles.row}>
-          <TextButton label={ROSTER.rename} onPress={() => setDraft(person.nickname ?? '')} disabled={busy} />
+          <TextButton label={ROSTER.rename} onPress={() => setDraft(shownNickname(person, people) ?? '')} disabled={busy} />
           {person.kind === 'roster' &&
             (person.pickedAt !== null ? (
               <TextButton label={ROSTER.unpick} onPress={onUnpick} disabled={busy} />

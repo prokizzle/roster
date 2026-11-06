@@ -1,8 +1,12 @@
 import type { StoredPerson } from '../store/roster-store';
 import { ROSTER } from '../copy';
+import { type EpisodePerson, shownNickname } from '../episode/names';
 
-/** The name a person is shown under: their nickname, never a first name or the model's label. */
-export const displayName = (person: Pick<StoredPerson, 'nickname'>): string => person.nickname ?? ROSTER.unnamed;
+/**
+ * The name a person is shown under: their nickname, never a first name or the model's label. A
+ * nickname that carries anyone's stored name (goodparts-a81z) shows the placeholder instead.
+ */
+export const displayName = (person: Pick<StoredPerson, 'nickname'>, people: readonly EpisodePerson[]): string => shownNickname(person, people) ?? ROSTER.unnamed;
 
 export interface RosterSections {
   picked: StoredPerson | null;

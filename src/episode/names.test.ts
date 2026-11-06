@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findStoredNames, scrubStoredNames, storedNameTerms } from './names';
+import { findStoredNames, nicknameCarriesName, scrubStoredNames, showsNickname, shownNickname, storedNameTerms } from './names';
 
 const people = [
   { id: 'a', knownAs: 'Theo from the gym', nickname: 'Deadlift Spotter', firstName: 'Theo', aliases: ['gym Theo', 'the gym guy'] },
@@ -73,15 +73,16 @@ describe('scrubStoredNames', () => {
     expect(scrubStoredNames('André showed up. 李明发了短信。Andrés did not.', ppl).text).toBe('Corner Table showed up. Early Bird发了短信。Andrés did not.');
   });
 
-  it('leaves a nickname whole even when a word of it is another person’s first name', () => {
+  it('scrubs another person’s first name even inside a nickname: no shared text carries a first name (goodparts-a81z)', () => {
     const ppl = [
       { id: 'a', knownAs: 'Chase', nickname: 'Quiet Hours', firstName: 'Chase', aliases: [] },
       { id: 'b', knownAs: 'the film guy', nickname: 'Chase Scene', firstName: null, aliases: [] },
     ];
     const out = scrubStoredNames('Chase Scene moved up. Chase texted.', ppl);
-    expect(out.text).toBe('Chase Scene moved up. Quiet Hours texted.');
-    expect(out.replaced).toEqual(['Chase']);
-    expect(findStoredNames('Chase Scene and Chase', ppl)).toEqual(['Chase']);
+    expect(out.text).toBe('Quiet Hours Scene moved up. Quiet Hours texted.');
+    expect(out.replaced).toEqual(['Chase', 'Chase']);
+    expect(findStoredNames('Chase Scene and Chase', ppl)).toEqual(['Chase', 'Chase']);
+    expect(shownNickname(ppl[1], ppl)).toBeNull();
   });
 
   it('keeps every stored spelling of a short name, so a lowercase firstName still catches "Sam"', () => {
@@ -116,3 +117,121 @@ describe('scrubStoredNames', () => {
     expect(scrubStoredNames('An texted an hour later.', ppl).text).toBe('Rack Row texted an hour later.');
   });
 });
+
+describe('nicknameCarriesName', () => {
+  const ppl = [
+    { id: 'a', knownAs: 'Zorvath from the climbing gym', nickname: null, firstName: 'Zorvath', aliases: [] },
+    { id: 'b', knownAs: 'the bassist', nickname: null, firstName: 'Quelby Ann', aliases: [] },
+    { id: 'c', knownAs: 'Brindle the barista', nickname: null, firstName: null, aliases: [] },
+    { id: 'd', knownAs: 'the pilot', nickname: null, firstName: 'Bo', aliases: [] },
+  ];
+
+  it.each([
+    ['Zorvath', 'the name itself'],
+    ["Zorvath's Fan", 'a possessive'],
+    ['Zorvath’s Fan', 'a curly possessive'],
+    ['zorvath-fan', 'a hyphenated, lowercased form'],
+    ['ZORVATH FAN', 'upper case'],
+    ['Quelby Ann', 'a multi-word first name'],
+    ['Ann Arbor', 'one word of a multi-word first name'],
+    ['Brindle Bean', 'a name-shaped word of a label'],
+    ['bo knows', 'a short name in another casing'],
+  ])('refuses %s (%s)', (nickname) => {
+    expect(nicknameCarriesName(nickname, ppl)).toBe(true);
+  });
+
+  it.each(['Chalk Bag', 'The Belayer', 'Zorvathian Era', 'Bolt Hanger', "Don't Text Back"])('accepts %s', (nickname) => {
+    expect(nicknameCarriesName(nickname, ppl)).toBe(false);
+  });
+
+  it('accepts anything when nobody has a stored name', () => {
+    expect(nicknameCarriesName('Zorvath', [])).toBe(false);
+  });
+});
+
+describe('shownNickname', () => {
+  it('shows a nickname that carries no stored name and hides one that does', () => {
+    const ppl = [
+      { id: 'a', knownAs: 'Zorvath from the gym', nickname: "Zorvath's Shadow", firstName: null, aliases: [] },
+      { id: 'b', knownAs: 'the barista', nickname: 'Oat Milk', firstName: 'Brindle', aliases: [] },
+    ];
+    expect(shownNickname(ppl[0], ppl)).toBeNull();
+    expect(shownNickname(ppl[1], ppl)).toBe('Oat Milk');
+    expect(shownNickname({ ...ppl[1], nickname: null }, ppl)).toBeNull();
+  });
+});
+
+describe('scrubStoredNames with a nickname that carries a name', () => {
+  it('scrubs the name inside the nickname instead of keeping the nickname whole', () => {
+    const ppl = [{ id: 'a', knownAs: 'Zorvath from the gym', nickname: "Zorvath's Shadow", firstName: 'Zorvath', aliases: [] }];
+    const out = scrubStoredNames("Zorvath's Shadow struck again.", ppl);
+    expect(out.text).not.toMatch(/zorvath/i);
+  });
+
+  it('scrubs one word of a multi-word first name', () => {
+    const ppl = [{ id: 'a', knownAs: 'the bassist', nickname: 'Low End', firstName: 'Quelby Ann', aliases: [] }];
+    expect(scrubStoredNames('Ann was late; Quelby Ann was later.', ppl).text).toBe('Low End was late; Low End was later.');
+  });
+});
+
+describe('casing of carried names (goodparts-a81z review)', () => {
+  it('keeps every part of a first name stored in lower or upper case', () => {
+    for (const firstName of ['quelby ann', 'QUELBY ANN', 'quelby Ann']) {
+      const ppl = [{ id: 'a', knownAs: 'the bassist', nickname: null, firstName, aliases: [] }];
+      for (const nickname of ['Quelby Fan', 'quelby fan', 'Ann Arbor']) expect(nicknameCarriesName(nickname, ppl)).toBe(true);
+    }
+  });
+
+  it('refuses a short name in any casing inside a nickname', () => {
+    const ppl = [{ id: 'a', knownAs: 'the pilot', nickname: null, firstName: 'bo', aliases: [] }];
+    expect(nicknameCarriesName('Bo Knows', ppl)).toBe(true);
+    expect(nicknameCarriesName('BO KNOWS', ppl)).toBe(true);
+    expect(nicknameCarriesName('Bolt Hanger', ppl)).toBe(false);
+  });
+
+  it('scrubs a short name as a carrying nickname spells it, and still leaves prose "an" alone', () => {
+    const ppl = [
+      { id: 'a', knownAs: 'the pilot', nickname: 'bo knows', firstName: 'Bo', aliases: [] },
+      { id: 'b', knownAs: 'the climber', nickname: 'Rack Row', firstName: 'An', aliases: [] },
+    ];
+    const out = scrubStoredNames('bo knows was late. An texted an hour later.', ppl);
+    expect(out.text).toBe('someone knows was late. Rack Row texted an hour later.');
+    expect(findStoredNames('bo knows', ppl)).toEqual(['Bo']);
+  });
+});
+
+describe('carrying-nickname spans (goodparts-a81z review round 2)', () => {
+  it('scrubs a carrying nickname in any casing without touching the same short word in prose', () => {
+    const ppl = [
+      { id: 'a', knownAs: 'the climber', nickname: 'an arbor', firstName: 'An', aliases: [] },
+      { id: 'b', knownAs: 'the barista', nickname: 'Oat Milk', firstName: null, aliases: [] },
+    ];
+    expect(scrubStoredNames('Oat Milk stayed an hour. An Arbor left.', ppl).text).toBe('Oat Milk stayed an hour. someone Arbor left.');
+    expect(findStoredNames('Oat Milk stayed an hour.', ppl)).toEqual([]);
+    expect(findStoredNames('AN ARBOR left.', ppl)).toEqual(['An']);
+  });
+
+  it('catches the reverse casing: nickname "Bo Knows", text "bo knows"', () => {
+    const ppl = [{ id: 'a', knownAs: 'the pilot', nickname: 'Bo Knows', firstName: 'Bo', aliases: [] }];
+    expect(scrubStoredNames('bo knows was late.', ppl).text).toBe('someone knows was late.');
+    expect(findStoredNames('bo knows was late.', ppl)).toEqual(['Bo']);
+  });
+});
+
+describe('overlapping nicknames (goodparts-a81z review round 3)', () => {
+  it('gives a carrying nickname precedence over a clean one it starts with', () => {
+    const ppl = [
+      { id: 'a', knownAs: 'the pilot', nickname: 'Chalk Bag Bo', firstName: 'Bo', aliases: [] },
+      { id: 'b', knownAs: 'the climber', nickname: 'Chalk Bag', firstName: null, aliases: [] },
+    ];
+    expect(scrubStoredNames('Chalk Bag bo was late. Chalk Bag was not.', ppl).text).toBe('Chalk Bag someone was late. Chalk Bag was not.');
+    expect(findStoredNames('Chalk Bag bo was late.', ppl)).toEqual(['Bo']);
+  });
+
+  it('shows a nickname only as words of its own', () => {
+    expect(showsNickname('Nobody moved.', 'Bo')).toBe(false);
+    expect(showsNickname('bo moved.', 'Bo')).toBe(true);
+    expect(showsNickname('Bo’s week.', "Bo's")).toBe(true);
+  });
+});
+

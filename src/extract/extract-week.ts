@@ -1,4 +1,5 @@
 import { ContextSizeExceededError } from '../../modules/foundation-models/src/errors';
+import { nicknameCarriesName } from '../episode/names';
 import type { RespondRequest, RespondResult } from '../../modules/foundation-models/src/types';
 import type { NewPerson } from '../store/roster-store';
 import { DETECT_PERSONS_SYSTEM } from './detect-persons-prompt';
@@ -167,7 +168,9 @@ export async function extractWeek(text: string, roster: readonly RosterPerson[],
     return {
       knownAs: seed.name,
       kind: e?.rosterKind ?? 'other',
-      nickname: e?.nicknames[0] ?? null,
+      // Checked against this person's own sources (goodparts-a81z): the model may have reworded
+      // the label parseEnrichment saw, while the seed name and the writer's labels are what is stored.
+      nickname: e?.nicknames.find((n) => !nicknameCarriesName(n, [{ id: 'self', knownAs: seed.name, nickname: null, firstName: e.firstName, aliases: provisional[i].labels }])) ?? null,
       firstName: e?.firstName ?? null,
       traits: e?.traits ?? [],
       // Only labels the writer used, every one this week. A relationship word ("friend") is a

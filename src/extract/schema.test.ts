@@ -107,6 +107,14 @@ describe('parseEnrichment', () => {
     expect(p.nicknames).toEqual(['The Planner']);
   });
 
+  it('drops a nickname that carries a name from the label or first name (goodparts-a81z)', () => {
+    const [p] = parseEnrichment(
+      { people: [row({ label: 'Zorvath from the gym', firstName: 'Priya Ann', nicknames: ['Zorvath', "Zorvath's Spotter", 'Ann Arbor', 'The Planner'] })] },
+      standings,
+    );
+    expect(p.nicknames).toEqual(['The Planner']);
+  });
+
   it('keeps a well-formed row', () => {
     const [p] = parseEnrichment({ people: [row()] }, standings);
     expect(p).toEqual({

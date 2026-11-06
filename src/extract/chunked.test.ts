@@ -24,7 +24,7 @@ function windowRespond(limit: number, options: { labels?: readonly string[]; too
     let json: unknown;
     if (req.schema === DETECTION_SCHEMA)
       json = { persons: names.map((name) => ({ name, kind: 'person', kindConfidence: 0.8, relationship: '', relationshipConfidence: 0, valence: 0.1, context: name, triggeredParts: [] })) };
-    else if (req.schema === ENRICHMENT_SCHEMA) json = { people: names.map((n) => ({ label: n, rosterKind: 'roster', firstName: n, nicknames: [`${n} One`, `${n} Two`], traits: [] })) };
+    else if (req.schema === ENRICHMENT_SCHEMA) json = { people: names.map((n) => ({ label: n, rosterKind: 'roster', firstName: n, nicknames: [`${n} One`, 'Chalk Bag', 'Rack Row'], traits: [] })) };
     else if (req.schema === RESOLUTION_SCHEMA) json = { knownAs: 'Nobody' };
     return { content: '', json: json as T, inputTokens: 1, outputTokens: 1, seconds: 0 };
   }) as Respond;
@@ -140,7 +140,7 @@ describe('extractNotes (goodparts-kzmx)', () => {
     }) as Respond;
     const out = await extractNotes(notes, [], { respond, nicknameExamples: [] });
     expect(out.newPeople).toHaveLength(1);
-    expect(out.newPeople[0]).toMatchObject({ kind: 'roster', nickname: 'Theo One', firstName: 'Theo' });
+    expect(out.newPeople[0]).toMatchObject({ kind: 'roster', nickname: 'Chalk Bag', firstName: 'Theo' });
   });
 
   it('finds the one week person a chunk fits, so three chunks of two Sams stay two people', async () => {
@@ -168,6 +168,22 @@ describe('extractNotes (goodparts-kzmx)', () => {
     }) as Respond;
     const out = await extractNotes(notes, [], { respond, nicknameExamples: [] });
     expect(out.newPeople[0]).toMatchObject({ firstName: 'Scout', nickname: 'Spotter', traits: ['Calm', 'Patient', 'Funny', 'Generous'] });
+  });
+
+  it('never keeps a nickname that carries a word of the merged first name (goodparts-a81z)', async () => {
+    const notes = [note(0, `Theo came by. ${filler(NOTE_MAX_CHARS - 30)}`), note(1, `Theo again. ${filler(NOTE_MAX_CHARS - 30)}`)];
+    const enrichments = [
+      { label: 'Theo', rosterKind: 'roster', firstName: '', nicknames: ['Ann Arbor', 'Quiet Ann'], traits: ['Calm', 'Patient'] },
+      { label: 'Theo', rosterKind: 'roster', firstName: 'Scout Ann', nicknames: ['Spotter', 'Spotter Two'], traits: ['calm', 'Funny', 'Generous'] },
+    ];
+    let call = 0;
+    const base = windowRespond(5000, { labels: ['Theo'] }).respond;
+    const respond: Respond = (async (req: RespondRequest) => {
+      if (req.schema === ENRICHMENT_SCHEMA) return { content: '', json: { people: [enrichments[call++]] }, inputTokens: 1, outputTokens: 1, seconds: 0 };
+      return base(req);
+    }) as Respond;
+    const out = await extractNotes(notes, [], { respond, nicknameExamples: [] });
+    expect(out.newPeople[0]).toMatchObject({ firstName: 'Scout Ann', nickname: 'Spotter' });
   });
 
   it('shows later chunks the stored roster only: an ambiguous link names stored people, never this week\'s', async () => {

@@ -10,6 +10,9 @@ import { extractPendingWeeks } from './extract-pending';
 import type { Respond } from './extract-week';
 import { DETECTION_SCHEMA, ENRICHMENT_SCHEMA, RESOLUTION_SCHEMA } from './schema';
 
+/** Nicknames that carry no name; the `${n} Nickname` candidates carry the first name, so parsing drops them (goodparts-a81z). */
+const NICKNAME_OF: Record<string, string> = { Rhea: 'Quiet Storm', Theo: 'Chalk Bag', Devon: 'Night Owl' };
+
 let seq = 0;
 const freshStore = () => openRosterStore(nodeSqliteDriver(), { newId: () => `id-${++seq}` });
 
@@ -29,7 +32,7 @@ function namesRespond(opts: { throwOn?: (prompt: string) => Error | null; onCall
     let json: unknown;
     if (req.schema === DETECTION_SCHEMA) json = { persons: names.map((n) => person(n)) };
     else if (req.schema === ENRICHMENT_SCHEMA)
-      json = { people: names.map((n) => ({ label: n, rosterKind: 'roster', firstName: n, nicknames: [`${n} Nickname`, `The ${n}`], traits: ['calm'] })) };
+      json = { people: names.map((n) => ({ label: n, rosterKind: 'roster', firstName: n, nicknames: [`${n} Nickname`, `The ${n}`, NICKNAME_OF[n] ?? 'Spare Key'], traits: ['calm'] })) };
     else if (req.schema === RESOLUTION_SCHEMA) json = { knownAs: 'Nobody' };
     return { content: JSON.stringify(json), json: json as T, inputTokens: 1, outputTokens: 1, seconds: 0 };
   };
@@ -102,7 +105,7 @@ describe('extractPendingWeeks (goodparts-vj8u)', () => {
     expect(out).toMatchObject({ extracted: ['2026-11-02'], failed: [], stopped: false });
     expect(await statusOf(store, '2026-11-02')).toBe('extracted');
     const people = await store.listPeople();
-    expect(people.map((p) => p.nickname).sort()).toEqual(['Rhea Nickname', 'Theo Nickname']);
+    expect(people.map((p) => p.nickname).sort()).toEqual(['Chalk Bag', 'Quiet Storm']);
     const mentions = await store.mentionsForWeek(week.id);
     expect(mentions.every((m) => m.link.kind === 'linked' && people.some((p) => p.id === m.personId))).toBe(true);
   });

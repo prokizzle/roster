@@ -71,6 +71,55 @@ describe('roster people: rename, pick and history (goodparts-xc4g)', () => {
     expect(await byId(store, b.id)).toMatchObject({ nickname: 'the nurse' });
   });
 
+  it('refuses possessive, hyphenated, curly and multi-word name forms (goodparts-a81z)', async () => {
+    const store = await freshStore();
+    const a = await store.addPerson({ ...person('gym guy'), firstName: 'Zorvath' });
+    await store.addPerson({ ...person('the bassist'), firstName: 'Quelby Ann' });
+    for (const nickname of ["Zorvath's Fan", 'Zorvath’s Fan', 'zorvath-fan', 'Quelby Ann', 'Ann Arbor']) {
+      await expect(store.renameNickname(a.id, nickname)).rejects.toMatchObject({ reason: 'real-name' });
+    }
+    expect(await byId(store, a.id)).toMatchObject({ nickname: 'gym guy' });
+  });
+
+  it('drops a stored episode showing a name-carrying nickname when that nickname is renamed (goodparts-a81z)', async () => {
+    const store = await freshStore();
+    const a = await store.addPerson({ ...person('Bo Knows'), knownAs: 'the pilot', firstName: 'bo' });
+    const b = await store.addPerson({ ...person('Oat Milk'), knownAs: 'the barista' });
+    const w1 = await store.upsertWeek('2026-09-07');
+    const w2 = await store.upsertWeek('2026-09-14');
+    await store.saveEpisode(w1.id, { title: 'Week', text: 'Week\n\n1. bo knows, new', path: 'onDevice', inputs: [{ weekId: w1.id, revision: w1.revision }] });
+    await store.saveEpisode(w2.id, { title: 'Week', text: 'Week\n\n1. Oat Milk, new', path: 'onDevice', inputs: [{ weekId: w2.id, revision: w2.revision }] });
+    await store.renameNickname(a.id, 'Chalk Bag');
+    expect(await store.episodeForWeek(w1.id)).toBeNull();
+    expect(await store.episodeForWeek(w2.id)).not.toBeNull();
+    await store.renameNickname(b.id, 'Foam Art');
+    expect(await store.episodeForWeek(w2.id)).not.toBeNull();
+  });
+
+  it('keeps an episode where the old nickname is only part of another word (goodparts-a81z)', async () => {
+    const store = await freshStore();
+    const a = await store.addPerson({ ...person('Bo'), knownAs: 'the pilot', firstName: 'Bo' });
+    const w = await store.upsertWeek('2026-09-07');
+    await store.saveEpisode(w.id, { title: 'Nobody Moved', text: 'Nobody Moved\n\n1. Oat Milk, new', path: 'onDevice', inputs: [{ weekId: w.id, revision: w.revision }] });
+    await store.renameNickname(a.id, 'Chalk Bag');
+    expect(await store.episodeForWeek(w.id)).not.toBeNull();
+  });
+
+  it('leaves the old nickname in place when dropping its episodes fails, so a retry still finds them', async () => {
+    const base = nodeSqliteDriver();
+    let failDeletes = true;
+    const driver = { ...base, run: (sql: string, params?: readonly (string | number | null)[]) => (failDeletes && sql.startsWith('DELETE FROM episodes') ? Promise.reject(new Error('disk')) : base.run(sql, params)) };
+    const store = await openRosterStore(driver as typeof base, { now: clock, newId: ids });
+    const a = await store.addPerson({ ...person('Bo Knows'), knownAs: 'the pilot', firstName: 'bo' });
+    const w = await store.upsertWeek('2026-09-07');
+    await store.saveEpisode(w.id, { title: 'Week', text: 'Week\n\n1. Bo Knows, new', path: 'onDevice', inputs: [{ weekId: w.id, revision: w.revision }] });
+    await expect(store.renameNickname(a.id, 'Chalk Bag')).rejects.toThrow('disk');
+    expect((await store.listPeople()).find((p) => p.id === a.id)?.nickname).toBe('Bo Knows');
+    failDeletes = false;
+    await store.renameNickname(a.id, 'Chalk Bag');
+    expect(await store.episodeForWeek(w.id)).toBeNull();
+  });
+
   it('names someone who had no nickname, with no alias added', async () => {
     const store = await freshStore();
     const a = await store.addPerson(person(null));
