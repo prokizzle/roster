@@ -22,6 +22,11 @@ nightly BGProcessingTask (decision 002) had no handler.
   "Sam from work" and "Sam from the gym" stay two. A week that cannot fit even one shortened note
   fails as `tooLong`, with no "Try again": a retry would fail the same way, and editing its notes
   reopens it. When other weeks failed for a reason a retry can fix, theirs is the reason shown.
+- `tooLong` is kept for overflows a shorter note can fix. The resolution call lists the whole
+  stored roster, so a big roster can overflow it when the note fits (goodparts-xa7f): it is then
+  asked over each half of the roster, down to one person. Over parts an answer is a candidate,
+  never a pick (an empty part may hide two matches), and if any person never fit, the mention is
+  left to the string rules.
 - Store migration 4 adds `weeks.revision`, bumped by each note trigger. A week is marked
   extracted only at the revision its notes were read at, so a save during a run keeps it pending
   and it is read again (three tries, then the next run). The writes are not one transaction; the

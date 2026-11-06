@@ -1,3 +1,4 @@
+import { ContextSizeExceededError } from '../../modules/foundation-models/src/errors';
 import type { RespondRequest, RespondResult } from '../../modules/foundation-models/src/types';
 import type { NewPerson } from '../store/roster-store';
 import { DETECT_PERSONS_SYSTEM } from './detect-persons-prompt';
@@ -90,14 +91,42 @@ export async function extractWeek(text: string, roster: readonly RosterPerson[],
   // known_as is not unique; an answer that names two rows stays ambiguous rather than picking one.
   const idsByKnownAs = new Map<string, string[]>();
   for (const p of roster) idsByKnownAs.set(p.knownAs, [...(idsByKnownAs.get(p.knownAs) ?? []), p.id]);
+  /**
+   * The known names the model gives for one mention. The prompt lists the whole roster, so a big
+   * roster can overflow the window when the note does not (goodparts-xa7f): then each half is asked
+   * on its own, down to one person. `split` says the roster was split; `complete` is false when
+   * some person never fit, so part of the roster went unread.
+   */
+  type Resolution = { answers: string[]; split: boolean; complete: boolean };
+  const resolveOver = async (m: DetectedMention, subjects: readonly string[]): Promise<Resolution> => {
+    try {
+      const answer = parseResolution(
+        await call({ instructions: RESOLUTION_INSTRUCTIONS, prompt: buildResolutionUser(m, subjects), schema: RESOLUTION_SCHEMA, maximumResponseTokens: RESOLUTION_MAX_TOKENS }),
+        subjects,
+      );
+      return { answers: answer === null ? [] : [answer], split: false, complete: true };
+    } catch (error) {
+      if (!(error instanceof ContextSizeExceededError)) throw error;
+      if (subjects.length <= 1) return { answers: [], split: true, complete: false };
+      const mid = Math.ceil(subjects.length / 2);
+      const a = await resolveOver(m, subjects.slice(0, mid));
+      const b = await resolveOver(m, subjects.slice(mid));
+      return { answers: [...a.answers, ...b.answers], split: true, complete: a.complete && b.complete };
+    }
+  };
   const resolveWithRoster = async (m: DetectedMention): Promise<LinkResult> => {
     const byRules = await linkMention(m.name, roster, deps.tieBreak);
     if (byRules.kind === 'linked' || roster.length === 0) return byRules;
-    const answer = parseResolution(
-      await call({ instructions: RESOLUTION_INSTRUCTIONS, prompt: buildResolutionUser(m, knownSubjects), schema: RESOLUTION_SCHEMA, maximumResponseTokens: RESOLUTION_MAX_TOKENS }),
-      knownSubjects,
-    );
-    const ids = answer === null ? [] : (idsByKnownAs.get(answer) ?? []);
+    const resolution = await resolveOver(m, knownSubjects);
+    const ids = [...new Set(resolution.answers.flatMap((a) => idsByKnownAs.get(a) ?? []))];
+    if (resolution.split) {
+      // Over parts, an answer is never a pick. Each part saw only some people, and an empty answer
+      // can mean "two of these could match" as well as "none", so a name from one part may hide a
+      // match in another. Part of the roster unread: the string rules decide, as with no model.
+      if (!resolution.complete || ids.length === 0) return byRules.kind === 'ambiguous' ? byRules : { kind: 'new' };
+      const rules = byRules.kind === 'ambiguous' ? byRules.candidateIds : [];
+      return { kind: 'ambiguous', candidateIds: [...new Set([...ids, ...rules])] };
+    }
     if (ids.length === 1) return { kind: 'linked', personId: ids[0] };
     if (ids.length > 1) return { kind: 'ambiguous', candidateIds: ids };
     return byRules.kind === 'ambiguous' ? byRules : { kind: 'new' };

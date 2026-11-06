@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ContextSizeExceededError } from '../../modules/foundation-models/src/errors';
 import type { RespondRequest, RespondResult } from '../../modules/foundation-models/src/types';
 import { extractWeek, type Respond } from './extract-week';
 import type { RosterPerson } from './link';
@@ -169,5 +170,72 @@ describe('extractWeek', () => {
     const { respond } = fakeRespond({ detection: detection([person('Rhea')]), enrichment: { people: [] } });
     const out = await extractWeek('text', [], { respond, nicknameExamples: [] });
     expect(out.usage).toEqual({ calls: 2, inputTokens: 20, outputTokens: 10, seconds: 0.2 });
+  });
+});
+
+describe('extractWeek with a roster too big for one resolution call (goodparts-xa7f)', () => {
+  // Synthetic: a long roster whose names alone overflow the resolution window, which the note does not.
+  const BIG: RosterPerson[] = [
+    ...Array.from({ length: 80 }, (_, i) => ({ id: `p${i}`, knownAs: `Person number ${i} from the long list`, nickname: null, firstName: null, kind: 'friend' as const, aliases: [] })),
+    ...ROSTER,
+  ];
+  const LIMIT = 900;
+
+  /** Resolution over a window of LIMIT prompt characters; names the listed subject the predicate picks. */
+  function windowed(pick: (listed: string[]) => string) {
+    const resolutionPrompts: string[] = [];
+    const { respond } = fakeRespond({
+      detection: detection([person('the barista', { relationship: 'cafe', context: 'remembered my order' })]),
+      resolution: (prompt) => {
+        if (prompt.length > LIMIT) throw new ContextSizeExceededError('context size exceeded');
+        resolutionPrompts.push(prompt);
+        const listed = BIG.map((p) => p.knownAs).filter((k) => prompt.includes(k));
+        return { knownAs: pick(listed) };
+      },
+      enrichment: { people: [] },
+    });
+    return { respond, resolutionPrompts };
+  }
+
+  it('asks over parts of the roster instead of failing the week, and offers the answer without picking it', async () => {
+    const { respond, resolutionPrompts } = windowed((listed) => (listed.includes('Devon from the cafe on Fourth') ? 'Devon from the cafe on Fourth' : ''));
+    const out = await extractWeek('Coffee. The barista remembered my order.', BIG, { respond, nicknameExamples: [] });
+    // Not linked: the part that answered empty may have held two cafe people.
+    expect(out.mentions[0].link).toEqual({ kind: 'ambiguous', candidateIds: ['devon'] });
+    expect(resolutionPrompts.length).toBeGreaterThan(1);
+    // Every stored person was shown to the model in some part.
+    for (const p of BIG) expect(resolutionPrompts.some((q) => q.includes(p.knownAs))).toBe(true);
+  });
+
+  it('keeps a mention ambiguous when two parts each name someone', async () => {
+    const { respond } = windowed((listed) => listed.find((k) => k === 'Person number 3 from the long list' || k === 'Devon from the cafe on Fourth') ?? '');
+    const out = await extractWeek('Coffee. The barista remembered my order.', BIG, { respond, nicknameExamples: [] });
+    expect(out.mentions[0].link).toEqual({ kind: 'ambiguous', candidateIds: ['p3', 'devon'] });
+  });
+
+  it('leaves the mention to the string rules when one person never fit, even if another part answered', async () => {
+    const huge = { id: 'huge', knownAs: `Someone ${'very '.repeat(200)}long`, nickname: null, firstName: null, kind: 'friend' as const, aliases: [] };
+    const { respond } = fakeRespond({
+      detection: detection([person('the barista')]),
+      resolution: (prompt) => {
+        if (prompt.length > LIMIT) throw new ContextSizeExceededError('context size exceeded');
+        return { knownAs: prompt.includes('Devon from the cafe on Fourth') ? 'Devon from the cafe on Fourth' : '' };
+      },
+      enrichment: { people: [] },
+    });
+    const out = await extractWeek('Coffee. The barista.', [...BIG, huge], { respond, nicknameExamples: [] });
+    expect(out.mentions[0].link).toEqual({ kind: 'new' });
+  });
+
+  it('falls back to the string rules when even one person does not fit, never to a too-long week', async () => {
+    const { respond } = fakeRespond({
+      detection: detection([person('the barista')]),
+      resolution: () => {
+        throw new ContextSizeExceededError('context size exceeded');
+      },
+      enrichment: { people: [] },
+    });
+    const out = await extractWeek('Coffee. The barista.', BIG, { respond, nicknameExamples: [] });
+    expect(out.mentions[0].link).toEqual({ kind: 'new' });
   });
 });

@@ -44,6 +44,7 @@ describe('extract and store stay off the network', () => {
       'src/extract/app-extraction.ts',
       'src/extract/chunked.ts',
       'src/extract/extract-pending.ts',
+      'src/extract/extract-week.ts',
       'src/store/local-store.ts',
     ]);
   });
