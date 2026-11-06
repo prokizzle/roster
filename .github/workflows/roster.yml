@@ -8,6 +8,10 @@ name: The Roster
 # Path-filtered because it is not a required check. A skipped required check never reports
 # and blocks the merge; a skipped optional one costs nothing. If this is ever made required,
 # drop the filter first (see the header of ci.yml).
+#
+# The typecheck and the test run moved into the required `ci` job (goodparts-n93u), gated by
+# its detect step's `roster` output, so a red Roster blocks a merge. What stays here is what
+# needs no gate: the fingerprint floor and the Biome lint.
 on:
   pull_request:
     paths:
@@ -77,9 +81,6 @@ jobs:
         working-directory: .
         run: node scripts/check-fingerprint.mjs roster
 
-      - name: Typecheck
-        run: npm run typecheck
-
       # The binary is pinned in tools/biome, in a lockfile of its own, so a Biome bump never
       # moves this app's fingerprint. `npm run lint` runs it from the repo root against the
       # root biome.json.
@@ -89,8 +90,3 @@ jobs:
 
       - name: Lint
         run: npm run lint
-
-      # Collects coverage. vitest.config.ts sets no thresholds yet (a scaffold with two tests);
-      # add them there once the app has code to hold, and this step enforces them unchanged.
-      - name: Test
-        run: npm run test:coverage
