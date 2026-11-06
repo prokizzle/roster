@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ContextSizeExceededError } from '../../modules/foundation-models/src/errors';
 import type { RespondRequest, RespondResult } from '../../modules/foundation-models/src/types';
 import { NOTE_MAX_CHARS, type Note } from '../store/notes';
-import { CHUNK_CHARS, chunkNotes, extractNotes, MIN_NOTE_CHARS, WeekTooLongError } from './chunked';
+import { CHUNK_CHARS, chunkNotes, ExtractionStoppedError, extractNotes, MIN_NOTE_CHARS, WeekTooLongError } from './chunked';
 import type { Respond } from './extract-week';
 import type { RosterPerson } from './link';
 import { DETECTION_SCHEMA, ENRICHMENT_SCHEMA, RESOLUTION_SCHEMA } from './schema';
@@ -192,6 +192,30 @@ describe('extractNotes (goodparts-kzmx)', () => {
     const later = prompts.filter((p) => p.includes('Priya came by.'));
     expect(later.length).toBeGreaterThan(0);
     for (const p of later) expect(p).not.toMatch(/Spotter|Rhea One|Theo One/);
+  });
+
+  it('stops before the next model call once the signal fires mid-week, so no further chunk, split or retry starts (goodparts-sxxu)', async () => {
+    const notes = [note(0, `Rhea. ${filler(2000)}`), note(1, `Theo. ${filler(2000)}`), note(2, `Devon. ${filler(2000)}`)];
+    const controller = new AbortController();
+    const inner = windowRespond(4000);
+    let callsAfterAbort = 0;
+    const respond: Respond = (async <T>(req: RespondRequest): Promise<RespondResult<T>> => {
+      if (controller.signal.aborted) callsAfterAbort += 1;
+      const out = await inner.respond<T>(req);
+      // The expiry lands while the first chunk's enrichment answer is in flight.
+      if (req.schema === ENRICHMENT_SCHEMA) controller.abort();
+      return out;
+    }) as Respond;
+    await expect(extractNotes(notes, [], { respond, nicknameExamples: [], signal: controller.signal })).rejects.toBeInstanceOf(ExtractionStoppedError);
+    expect(callsAfterAbort).toBe(0);
+    expect(inner.prompts.length).toBeLessThan(4);
+  });
+
+  it('runs to the end without a signal, and with one that never fires', async () => {
+    const notes = [note(0, 'Rhea.'), note(1, 'Theo.')];
+    const { respond } = windowRespond(10_000);
+    const out = await extractNotes(notes, [], { respond, nicknameExamples: [], signal: new AbortController().signal });
+    expect(out.newPeople.map((p) => p.knownAs).sort()).toEqual(['Rhea', 'Theo']);
   });
 
   it('lets any other error through', async () => {

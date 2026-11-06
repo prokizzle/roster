@@ -49,8 +49,11 @@ nightly BGProcessingTask (decision 002) had no handler.
   failed weeks. Editing a failed week's notes reopens it. The nightly run retries failed weeks too.
 - "Delete everything" may close the connection under a run. An error after a wipe has begun stops
   the run quietly; the next request opens the fresh store.
-- The nightly handler is `runNow(signal)`: the task's expiry stops the run between weeks, and the
-  run reports `completed`, or `failed` with the reason as its detail. The native side completes a
+- The nightly handler is `runNow(signal)`: the task's expiry stops the run between weeks and, since
+  goodparts-sxxu, inside a week too: `extractNotes` checks the signal before every model call, so
+  no further chunk, split or shortened retry starts once it fires (a call already in flight finishes;
+  the model is not interruptible). The week is left pending with nothing written, the summary says
+  `stopped`, and the next run redoes it. The run reports `completed`, or `failed` with the reason as its detail. The native side completes a
   run after 300 s without firing that signal, so the handler also stops itself at 290 s. The app asks iOS for the
   next run at each launch; a refused request is reported, never thrown.
 - The Episode tab rewrites its episode after a run extracted something, but only once the tab is

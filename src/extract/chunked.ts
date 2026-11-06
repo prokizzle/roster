@@ -2,7 +2,7 @@ import { ContextSizeExceededError } from '../../modules/foundation-models/src/er
 import { nicknameCarriesName } from '../episode/names';
 import { type Note, weekNotesText } from '../store/notes';
 import type { NewPerson } from '../store/roster-store';
-import { type ExtractDeps, type ExtractedMention, extractWeek, type Usage, type WeekExtraction } from './extract-week';
+import { type ExtractDeps, type ExtractedMention, extractWeek, type Respond, type Usage, type WeekExtraction } from './extract-week';
 import { canonical, type RosterPerson } from './link';
 import { foldIntoNewPeople, type ProvisionalPerson, sameNewPerson } from './new-people';
 import { MAX_TRAITS } from './schema';
@@ -23,6 +23,22 @@ import { MAX_TRAITS } from './schema';
 export const CHUNK_CHARS = 2400;
 /** Below this, a single note is not shortened further: the week cannot be read. */
 export const MIN_NOTE_CHARS = 200;
+
+/**
+ * The run's signal fired while a week was in pieces (goodparts-sxxu): the nightly task's expiry or
+ * its deadline. No further chunk, split or shortened retry starts; the caller leaves the week pending.
+ */
+export class ExtractionStoppedError extends Error {
+  constructor() {
+    super('extraction stopped before the next model call');
+    this.name = 'ExtractionStoppedError';
+  }
+}
+
+/** The deps with the run's stop; `extractNotes` checks it before every model call. */
+export interface ChunkedDeps extends ExtractDeps {
+  signal?: AbortSignal;
+}
 
 /** Even one note, shortened to MIN_NOTE_CHARS, does not fit the model's context window. */
 export class WeekTooLongError extends Error {
@@ -130,8 +146,21 @@ const addUsage = (a: Usage, b: Usage): Usage => ({
   seconds: a.seconds + b.seconds,
 });
 
-/** Extracts a week from its notes, chunk by chunk, as one WeekExtraction over the stored roster. */
-export async function extractNotes(notes: readonly Note[], roster: readonly RosterPerson[], deps: ExtractDeps): Promise<WeekExtraction> {
+/**
+ * Extracts a week from its notes, chunk by chunk, as one WeekExtraction over the stored roster.
+ * Once `deps.signal` fires, the next model call, whichever chunk or retry it belongs to, throws
+ * ExtractionStoppedError instead; a call already in flight finishes, since the model is not interruptible.
+ * A signal that fires during the week's last call stops nothing: the extraction is complete, and the
+ * caller keeps it. The check guards model work, which is what the expiry forbids; the store writes
+ * that follow are local and quick, and redoing a finished week next run would cost the same model calls again.
+ */
+export async function extractNotes(notes: readonly Note[], roster: readonly RosterPerson[], deps: ChunkedDeps): Promise<WeekExtraction> {
+  const { signal, ...rest } = deps;
+  const respond: Respond = (request) => {
+    if (signal?.aborted) throw new ExtractionStoppedError();
+    return rest.respond(request);
+  };
+  const chunkDeps: ExtractDeps = { ...rest, respond };
   const queue: Note[][] = chunkNotes(notes);
   let mentions: ExtractedMention[] = [];
   let newPeople: NewPerson[] = [];
@@ -141,7 +170,7 @@ export async function extractNotes(notes: readonly Note[], roster: readonly Rost
     const chunk = queue.shift() as Note[];
     let part: WeekExtraction;
     try {
-      part = await extractWeek(weekNotesText(chunk), roster, deps);
+      part = await extractWeek(weekNotesText(chunk), roster, chunkDeps);
     } catch (error) {
       if (!(error instanceof ContextSizeExceededError)) throw error;
       if (chunk.length > 1) {

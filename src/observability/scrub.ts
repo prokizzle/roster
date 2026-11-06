@@ -81,6 +81,7 @@ export const ERROR_CLASSES: ReadonlySet<string> = new Set([
   'PersonMissingError',
   'PickKindError',
   'WeekTooLongError',
+  'ExtractionStoppedError',
 ]);
 
 const STAGES: ReadonlySet<string> = new Set(ROSTER_STAGES);

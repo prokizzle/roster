@@ -218,6 +218,45 @@ describe('extractPendingWeeks (goodparts-vj8u)', () => {
     expect(await statusOf(store, '2026-11-02')).toBe('pending');
   });
 
+  it('stops inside a multi-chunk week when the signal fires: no further model call, the week left pending, later weeks not started (goodparts-sxxu)', async () => {
+    const store = await freshStore();
+    const pad = (name: string) => `${name} again. ${'Long day, long talk, nothing new. '.repeat(60)}`.slice(0, NOTE_MAX_CHARS);
+    await weekWithNotes(store, '2026-10-26', pad('Rhea'), pad('Theo'), pad('Devon'), pad('Theo'), pad('Marcus'));
+    await weekWithNotes(store, '2026-11-02', 'Marcus.');
+    const controller = new AbortController();
+    let detections = 0;
+    let callsAfterAbort = 0;
+    const { respond, calls } = namesRespond({
+      throwOn: (p) => (p.length > 4500 ? new ContextSizeExceededError('too big') : null),
+      onCall: (req) => {
+        if (controller.signal.aborted) callsAfterAbort += 1;
+        // The deadline lands after the first chunk is detected, with chunks still queued.
+        if (req.schema === DETECTION_SCHEMA && ++detections === 1) controller.abort();
+      },
+    });
+    const out = await extractPendingWeeks(store, { respond, nicknameExamples: [], signal: controller.signal });
+    expect(out).toEqual({ extracted: [], failed: [], deferred: [], empty: [], cleared: [], stopped: true });
+    expect(callsAfterAbort).toBe(0);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(await statusOf(store, '2026-10-26')).toBe('pending');
+    expect(await statusOf(store, '2026-11-02')).toBe('pending');
+    expect(await store.listPeople()).toEqual([]);
+  });
+
+  it('keeps a week whose last model call was in flight when the signal fired: the extraction is complete, and only model work is forbidden', async () => {
+    const store = await freshStore();
+    await weekWithNotes(store, '2026-11-02', 'Rhea.');
+    const controller = new AbortController();
+    // A one-chunk week makes detection then enrichment; the resolution call never comes.
+    const { respond, calls } = namesRespond({ onCall: (req) => (req.schema === ENRICHMENT_SCHEMA ? controller.abort() : undefined) });
+    const out = await extractPendingWeeks(store, { respond, nicknameExamples: [], signal: controller.signal });
+    expect(calls.map((c) => c.schema)).toEqual([DETECTION_SCHEMA, ENRICHMENT_SCHEMA]);
+    expect(out.extracted).toEqual(['2026-11-02']);
+    expect(out.stopped).toBe(false);
+    expect(await statusOf(store, '2026-11-02')).toBe('extracted');
+    expect((await store.listPeople()).map((p) => p.knownAs)).toEqual(['Rhea']);
+  });
+
   it('lets an unexpected error through, so a bug is not reported as a model failure', async () => {
     const store = await freshStore();
     await weekWithNotes(store, '2026-11-02', 'Theo.');

@@ -1,6 +1,6 @@
 import { ContentBlockedError, FoundationModelsError } from '../../modules/foundation-models/src/errors';
 import type { NewMention, RosterStore, Week } from '../store/roster-store';
-import { extractNotes, WeekTooLongError } from './chunked';
+import { ExtractionStoppedError, extractNotes, WeekTooLongError } from './chunked';
 import type { ExtractDeps, WeekExtraction } from './extract-week';
 
 /**
@@ -42,7 +42,10 @@ export interface PendingRunSummary {
 }
 
 export interface PendingDeps extends ExtractDeps {
-  /** Aborts between weeks; the nightly task's expiry and app teardown use it. */
+  /**
+   * Stops the run: between weeks, and inside a week before the next model call (goodparts-sxxu),
+   * which leaves that week pending. The nightly task's expiry and deadline and app teardown use it.
+   */
   signal?: AbortSignal;
   /** Also retry weeks that failed before (a "Try again", or the nightly run). */
   includeFailed?: boolean;
@@ -59,7 +62,13 @@ export interface PendingDeps extends ExtractDeps {
 /** Reads of a week whose notes change mid-run, before it is left pending for the next run. */
 export const MAX_ATTEMPTS_PER_WEEK = 3;
 
-type WeekOutcome = { kind: 'extracted' } | { kind: 'failed'; reason: FailureReason } | { kind: 'deferred' } | { kind: 'empty'; cleared: boolean };
+type WeekOutcome =
+  | { kind: 'extracted' }
+  | { kind: 'failed'; reason: FailureReason }
+  | { kind: 'deferred' }
+  | { kind: 'empty'; cleared: boolean }
+  /** The signal fired mid-week; nothing was written and the week stays pending. */
+  | { kind: 'stopped' };
 
 /** The extraction's mentions, with each new person stored and linked to their new row. */
 export async function persistWeekExtraction(
@@ -109,6 +118,7 @@ async function extractOnce(store: RosterStore, week: Week, deps: PendingDeps): P
     // In chunks the on-device context window can hold; the stored notes are never changed.
     extraction = await extractNotes(notes, await store.listPeople(), deps);
   } catch (error) {
+    if (error instanceof ExtractionStoppedError) return { kind: 'stopped' };
     const reason = failureReason(error);
     if (reason === null) throw error;
     return (await store.markWeekIfUnchanged(week.id, revision, 'failed')) ? { kind: 'failed', reason } : 'changed';
@@ -134,6 +144,7 @@ export async function extractPendingWeeks(store: RosterStore, deps: PendingDeps)
     if (deps.signal?.aborted) return { ...summary, stopped: true };
     deps.onProgress?.(done, weeks.length);
     const outcome = await extractOneWeek(store, week, deps);
+    if (outcome.kind === 'stopped') return { ...summary, stopped: true };
     if (outcome.kind === 'extracted') {
       summary.extracted.push(week.startsOn);
       deps.onChange?.(week.startsOn);
