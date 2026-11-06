@@ -8,6 +8,9 @@
 //   - EAS Update off: the build is installed from Xcode and re-signed from Xcode;
 //   - Private Cloud Compute off through the plugin option, which wins over ROSTER_PCC_ENTITLEMENT:
 //     the entitlement is granted to the paid team's App ID only, and the sideload runs on-device;
+//   - Data Protection off through the plugin option too: a Personal Team profile does not carry
+//     that capability, and Xcode refused the claim on 2026-11-06. The store keeps its class: it is
+//     iOS's default for app files and DirectoryProtection.swift sets it as a file attribute;
 //   - no Sentry config plugin: it adds an Xcode upload phase that needs an auth token the machine
 //     does not have, and the sideload carries no EXPO_PUBLIC_SENTRY_DSN anyway.
 // The paywall is turned off separately, at bundle time, by EXPO_PUBLIC_ROSTER_FREE_EPISODES=1
@@ -30,7 +33,7 @@ function sideloadVariant(config) {
   const { appleTeamId: _appleTeamId, ...ios } = config.ios;
   const plugins = config.plugins
     .filter((entry) => !isPlugin(entry, SENTRY_PLUGIN))
-    .map((entry) => (isPlugin(entry, FOUNDATION_MODELS_PLUGIN) ? [FOUNDATION_MODELS_PLUGIN, { privateCloudCompute: false }] : entry));
+    .map((entry) => (isPlugin(entry, FOUNDATION_MODELS_PLUGIN) ? [FOUNDATION_MODELS_PLUGIN, { privateCloudCompute: false, dataProtection: false }] : entry));
   return {
     ...config,
     ios: { ...ios, bundleIdentifier: SIDELOAD_BUNDLE_IDENTIFIER },

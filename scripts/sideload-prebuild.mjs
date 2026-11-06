@@ -21,8 +21,10 @@
 //      and package.json `scripts` is a fingerprint input, so that edit must never be committed.
 //      It also writes ios/.xcode.env.local with this node's path, as `expo run:ios` would, so Xcode's
 //      bundle phase finds a node that lives under mise rather than on the login PATH.
-//   3. Checks the generated project: the sideload bundle id, no Private Cloud Compute entitlement,
-//      data protection present, the Info.plist flag off, the nightly task permitted, EAS Update off.
+//   3. Checks the generated project: the sideload bundle id, no entitlement claimed at all (a
+//      Personal Team profile carries neither Private Cloud Compute nor Data Protection; Xcode
+//      refused the latter on 2026-11-06), the Info.plist flag off, the nightly task permitted,
+//      EAS Update off.
 //
 // usage (from apps/roster, after `npm ci`):
 //   node scripts/sideload-prebuild.mjs              # regenerate ios/ and run `pod install`
@@ -64,8 +66,11 @@ export function assessPrebuild({ pbxproj, entitlements, infoPlist, expoPlist }) 
   if (!bundleIds.includes(SIDELOAD_BUNDLE_IDENTIFIER)) problems.push(`the Xcode project does not use ${SIDELOAD_BUNDLE_IDENTIFIER}`);
   if (bundleIds.some((id) => id !== SIDELOAD_BUNDLE_IDENTIFIER)) problems.push(`the Xcode project carries another bundle id: ${bundleIds.filter((id) => id !== SIDELOAD_BUNDLE_IDENTIFIER).join(', ')}`);
   if (/DEVELOPMENT_TEAM = \w+;/.test(pbxproj)) problems.push('the Xcode project names a development team; the sideload leaves that to Xcode');
-  if (entitlements.includes(PCC_ENTITLEMENT)) problems.push(`the entitlements claim ${PCC_ENTITLEMENT}; a Personal Team cannot sign it`);
-  if (!entitlements.includes(DATA_PROTECTION_ENTITLEMENT)) problems.push(`the entitlements lack ${DATA_PROTECTION_ENTITLEMENT}`);
+  for (const key of entitlementKeys(entitlements)) {
+    if (key === PCC_ENTITLEMENT) problems.push(`the entitlements claim ${PCC_ENTITLEMENT}; a Personal Team cannot sign it`);
+    else if (key === DATA_PROTECTION_ENTITLEMENT) problems.push(`the entitlements claim ${DATA_PROTECTION_ENTITLEMENT}; the Personal Team profile does not carry Data Protection, and the class is the iOS default anyway`);
+    else problems.push(`the entitlements claim ${key}; the sideload claims no entitlement at all`);
+  }
   if (!/<key>RosterPrivateCloudComputeEntitled<\/key>\s*<false\/>/.test(infoPlist)) problems.push('Info.plist does not say RosterPrivateCloudComputeEntitled = false');
   if (!infoPlist.includes(NIGHTLY_TASK_IDENTIFIER)) problems.push(`Info.plist does not permit ${NIGHTLY_TASK_IDENTIFIER}`);
   if (!/<key>EXUpdatesEnabled<\/key>\s*<false\/>/.test(expoPlist)) problems.push('Supporting/Expo.plist does not turn EAS Update off');

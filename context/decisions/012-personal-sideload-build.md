@@ -35,10 +35,17 @@ itself is a program feature. Nick's phone needs a build that none of that touche
   module answers `entitlementMissing` and `choosePath` picks the device, as decision 005 provides.
 
 ## Consequences
-- The one entitlement the build claims is `com.apple.developer.default-data-protection`, which a
-  Personal Team signs. Nothing left in the build needs the paid team. PCC, push, iCloud, App
-  Groups, In-App Purchase and Sign in with Apple are what a Personal Team cannot sign; the sideload
-  uses none.
+- The build claims no entitlement. This decision first kept
+  `com.apple.developer.default-data-protection` on the belief that a Personal Team signs it; Xcode
+  refused the first device build on 2026-11-06 ("Provisioning profile ... doesn't match the
+  entitlements file's value for the com.apple.developer.default-data-protection entitlement"), so
+  the Personal Team profile does not carry Data Protection, and the sideload variant drops the
+  entitlement (goodparts-oak6). The store variant keeps it. Protection does not change: the class
+  is iOS's default for an app's files, and `DirectoryProtection.swift` sets it as a file attribute
+  on the store directory in both variants. `scripts/sideload-prebuild.mjs` refuses any entitlement
+  claim, and `app-config.test.ts` and `plugin.test.ts` pin the drop. Nothing left in the build
+  needs the paid team. PCC, push, iCloud, App Groups, In-App Purchase and Sign in with Apple are
+  what a Personal Team cannot sign; the sideload uses none.
 - Apple's limits apply: 3 sideloaded apps per device, 10 App IDs a week, a profile that expires
   after 7 days. The re-sign is a run from Xcode over the installed app. Deleting the app first
   deletes its container and the local SQLite store with it; the runbook says so twice.

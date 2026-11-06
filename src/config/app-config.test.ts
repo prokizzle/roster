@@ -40,9 +40,12 @@ describe('the sideload variant', () => {
     expect(sideload.runtimeVersion).toEqual(appJson.runtimeVersion);
   });
 
-  it('never claims Private Cloud Compute, whatever the environment says', () => {
+  it('claims neither Private Cloud Compute nor Data Protection, so a Personal Team profile signs it', () => {
+    // Xcode on 2026-11-06: the Personal Team profile "doesn't match the entitlements file's value
+    // for the com.apple.developer.default-data-protection entitlement". The class it named is
+    // iOS's default for app files, and DirectoryProtection.swift sets it on the store regardless.
     const entry = sideload.plugins.find((p: unknown) => Array.isArray(p) && p[0] === FOUNDATION_MODELS_PLUGIN);
-    expect(entry).toEqual([FOUNDATION_MODELS_PLUGIN, { privateCloudCompute: false }]);
+    expect(entry).toEqual([FOUNDATION_MODELS_PLUGIN, { privateCloudCompute: false, dataProtection: false }]);
     expect(sideload.plugins.filter((p: unknown) => p === FOUNDATION_MODELS_PLUGIN || (Array.isArray(p) && p[0] === FOUNDATION_MODELS_PLUGIN))).toHaveLength(1);
   });
 

@@ -8,8 +8,10 @@ The Roster's weekly extraction runs on the phone. `src/extract` turns one week o
 mentions and new people through the Foundation Models module's on-device `respond`, links each
 mention to the roster, and `src/store` keeps roster, mentions and weeks in a SQLite database that
 never leaves the device: `NSFileProtectionCompleteUntilFirstUserAuthentication` on the store
-directory through the `com.apple.developer.default-data-protection` entitlement, excluded from
-iCloud and iTunes backup, and wiped by delete-account. No content reaches a server or an
+directory as a file attribute, backed by the `com.apple.developer.default-data-protection`
+entitlement in the store build (the personal sideload of decision 012 claims no entitlement, since
+a Personal Team profile does not carry Data Protection; the class is iOS's default for app files
+either way), excluded from iCloud and iTunes backup, and wiped by delete-account. No content reaches a server or an
 analytics or crash-reporting client; a test asserts the import graph.
 
 ## Why

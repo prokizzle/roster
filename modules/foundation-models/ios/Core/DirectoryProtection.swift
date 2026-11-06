@@ -1,10 +1,12 @@
 import Foundation
 
 /// Marks the local store's directory as never leaving the phone (goodparts-82q): excluded from
-/// iCloud and iTunes backup, and on iOS stamped with the data-protection class the app's
-/// `com.apple.developer.default-data-protection` entitlement already applies to every file it
-/// creates (app.plugin.js, `DATA_PROTECTION_CLASS`). The attribute is the belt to the
-/// entitlement's braces, and the read-back lets the app log what actually holds.
+/// iCloud and iTunes backup, and on iOS stamped with the data-protection class as a file
+/// attribute (app.plugin.js, `DATA_PROTECTION_CLASS`). The store build also claims the
+/// `com.apple.developer.default-data-protection` entitlement; the sideload claims no entitlement
+/// at all, because a Personal Team profile does not carry Data Protection (goodparts-oak6). The
+/// class is iOS's default for an app's files either way, so the attribute, not the entitlement, is
+/// what the store's protection rests on, and the read-back lets the app log what actually holds.
 public enum DirectoryProtection {
   /// Must equal `DATA_PROTECTION_CLASS` in app.plugin.js; plugin.test.ts holds the two together.
   public static let protectionClass = "NSFileProtectionCompleteUntilFirstUserAuthentication"

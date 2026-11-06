@@ -4,7 +4,8 @@ import { assessPrebuild, entitlementKeys, xcodeEnvLocal } from '../../scripts/si
 // The sideload script's checks on the generated ios/ folder (goodparts-oak6, decision 012).
 const good = {
   pbxproj: 'PRODUCT_BUNDLE_IDENTIFIER = "com.feelingmindful.roster.sideload";\nPRODUCT_BUNDLE_IDENTIFIER = "com.feelingmindful.roster.sideload";',
-  entitlements: '<key>com.apple.developer.default-data-protection</key>\n<string>NSFileProtectionCompleteUntilFirstUserAuthentication</string>',
+  // No entitlement at all: a Personal Team profile carries neither PCC nor Data Protection.
+  entitlements: '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n</dict>\n</plist>',
   infoPlist: '<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>com.feelingmindful.roster.nightly</string></array>\n<key>RosterPrivateCloudComputeEntitled</key>\n<false/>',
   expoPlist: '<key>EXUpdatesEnabled</key>\n<false/>',
 };
@@ -23,11 +24,17 @@ describe('assessPrebuild', () => {
     expect(assessPrebuild({ ...good, pbxproj: `${good.pbxproj}\nDEVELOPMENT_TEAM = ABCDE12345;` })).toEqual(['the Xcode project names a development team; the sideload leaves that to Xcode']);
   });
 
-  it('refuses a Private Cloud Compute claim and missing data protection', () => {
+  it('refuses any entitlement claim: Private Cloud Compute, and Data Protection too (Xcode refused it on 2026-11-06)', () => {
     expect(assessPrebuild({ ...good, entitlements: `${good.entitlements}\n<key>com.apple.developer.private-cloud-compute</key><true/>` })).toEqual([
       'the entitlements claim com.apple.developer.private-cloud-compute; a Personal Team cannot sign it',
     ]);
-    expect(assessPrebuild({ ...good, entitlements: '' })).toEqual(['the entitlements lack com.apple.developer.default-data-protection']);
+    expect(assessPrebuild({ ...good, entitlements: '<key>com.apple.developer.default-data-protection</key>\n<string>NSFileProtectionCompleteUntilFirstUserAuthentication</string>' })).toEqual([
+      'the entitlements claim com.apple.developer.default-data-protection; the Personal Team profile does not carry Data Protection, and the class is the iOS default anyway',
+    ]);
+    expect(assessPrebuild({ ...good, entitlements: '<key>aps-environment</key><string>development</string>' })).toEqual([
+      'the entitlements claim aps-environment; the sideload claims no entitlement at all',
+    ]);
+    expect(assessPrebuild({ ...good, entitlements: '' })).toEqual([]);
   });
 
   it('refuses the Info.plist flag on, a missing nightly task, EAS Update on, and a Sentry phase', () => {
@@ -40,7 +47,8 @@ describe('assessPrebuild', () => {
 
 describe('entitlementKeys', () => {
   it('lists the claimed keys', () => {
-    expect(entitlementKeys(good.entitlements)).toEqual(['com.apple.developer.default-data-protection']);
+    expect(entitlementKeys('<key>com.apple.developer.default-data-protection</key>\n<string>NSFileProtectionCompleteUntilFirstUserAuthentication</string>')).toEqual(['com.apple.developer.default-data-protection']);
+    expect(entitlementKeys(good.entitlements)).toEqual([]);
     expect(entitlementKeys('')).toEqual([]);
   });
 });

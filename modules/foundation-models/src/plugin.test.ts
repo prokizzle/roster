@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import plugin from '../app.plugin.js';
 
-const { applyEntitlements, applyInfoPlist, DATA_PROTECTION_CLASS, DATA_PROTECTION_ENTITLEMENT, ENV_FLAG, INFO_PLIST_KEY, isPrivateCloudComputeEnabled, PCC_ENTITLEMENT } = plugin;
+const { applyEntitlements, applyInfoPlist, DATA_PROTECTION_CLASS, DATA_PROTECTION_ENTITLEMENT, ENV_FLAG, INFO_PLIST_KEY, isDataProtectionEnabled, isPrivateCloudComputeEnabled, PCC_ENTITLEMENT } = plugin;
 
 describe('PCC entitlement flag', () => {
   it('is off by default', () => {
@@ -38,11 +38,22 @@ describe('entitlements', () => {
 });
 
 describe('data protection (goodparts-82q)', () => {
-  it('always writes the default-data-protection entitlement with the complete-until-first-unlock class', () => {
+  it('writes the default-data-protection entitlement with the complete-until-first-unlock class by default', () => {
     expect(DATA_PROTECTION_ENTITLEMENT).toBe('com.apple.developer.default-data-protection');
     expect(DATA_PROTECTION_CLASS).toBe('NSFileProtectionCompleteUntilFirstUserAuthentication');
     expect(applyEntitlements({}, false)[DATA_PROTECTION_ENTITLEMENT]).toBe(DATA_PROTECTION_CLASS);
     expect(applyEntitlements({}, true)[DATA_PROTECTION_ENTITLEMENT]).toBe(DATA_PROTECTION_CLASS);
+    expect(applyEntitlements({}, false, true)[DATA_PROTECTION_ENTITLEMENT]).toBe(DATA_PROTECTION_CLASS);
+  });
+
+  it('drops the entitlement, a stale one included, when the sideload asks (goodparts-oak6)', () => {
+    // A free Personal Team's profile does not carry the Data Protection capability, so Xcode
+    // refuses to sign a build that claims it. The class is iOS's default for app files anyway.
+    expect(applyEntitlements({}, false, false)).toEqual({});
+    expect(applyEntitlements({ [DATA_PROTECTION_ENTITLEMENT]: DATA_PROTECTION_CLASS, 'aps-environment': 'production' }, false, false)).toEqual({ 'aps-environment': 'production' });
+    expect(isDataProtectionEnabled(undefined)).toBe(true);
+    expect(isDataProtectionEnabled({})).toBe(true);
+    expect(isDataProtectionEnabled({ dataProtection: false })).toBe(false);
   });
 
   it('is the one constant the Swift side mirrors', () => {

@@ -28,11 +28,17 @@ project; only Nick signs in to Xcode, and no agent touches his Apple ID.
   built and installed again from Xcode. **Re-run over the installed app; never delete it first.**
   Deleting the app deletes its container, and with it the local SQLite store: every note, person,
   nickname and episode. A re-install over the top keeps the container.
-- The free Personal Team signs the one entitlement this build claims, Data Protection
-  (`com.apple.developer.default-data-protection`), and needs none for Background Modes or
-  Foundation Models on the device. Private Cloud Compute, push, iCloud, App Groups, In-App Purchase
-  and Sign in with Apple are the capabilities a Personal Team cannot sign; this build uses none of
-  them. Apple's table: https://developer.apple.com/help/account/reference/supported-capabilities-ios/
+- This build claims no entitlement at all. The free Personal Team's profile carries neither
+  Private Cloud Compute nor Data Protection: on 2026-11-06 Xcode refused the first device build
+  with "Provisioning profile ... doesn't match the entitlements file's value for the
+  com.apple.developer.default-data-protection entitlement", so the sideload variant drops that
+  entitlement (goodparts-oak6). Nothing is lost: `NSFileProtectionCompleteUntilFirstUserAuthentication`
+  is iOS's default class for an app's files, and `DirectoryProtection.swift` sets it on the store
+  directory as a file attribute in both variants. The store build keeps the entitlement. Background
+  Modes and on-device Foundation Models need no entitlement. Private Cloud Compute, push, iCloud,
+  App Groups, In-App Purchase and Sign in with Apple are the capabilities a Personal Team cannot
+  sign; this build uses none of them. Apple's table:
+  https://developer.apple.com/help/account/reference/supported-capabilities-ios/
 
 ## Prepare the project (an agent or Nick, on the Mac)
 
@@ -49,9 +55,11 @@ The script writes `.env.local` (gitignored) with `ROSTER_VARIANT=sideload` and
 `EXPO_PUBLIC_ROSTER_FREE_EPISODES=1`, runs `expo prebuild --platform ios --clean` and
 `pod install`, restores `package.json` (prebuild rewrites two scripts, and `scripts` is a
 fingerprint input), writes `ios/.xcode.env.local` with the node it ran, then checks the result: the
-sideload bundle id, no team, no PCC entitlement, data protection present, the nightly task
-permitted, EAS Update off, no Sentry phase. It ends with the entitlements the build claims. On the
-first run (2026-11-06) that list was `com.apple.developer.default-data-protection` alone.
+sideload bundle id, no team, no entitlement claimed at all (the Personal Team profile carries
+neither PCC nor Data Protection), the nightly task permitted, EAS Update off, no Sentry phase. It
+ends with the entitlements the build claims, which is an empty list. The first run (2026-11-06)
+still listed `com.apple.developer.default-data-protection`, and Xcode refused to sign it; the
+sideload variant has dropped it since (goodparts-oak6).
 
 Add `EXPO_PUBLIC_ROSTER_SAMPLE_WEEK=1` to `.env.local` before building when the sample week and the
 voice eval panel are wanted on the phone.

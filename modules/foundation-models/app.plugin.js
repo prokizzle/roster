@@ -30,6 +30,12 @@ const NIGHTLY_TASK_IDENTIFIER = 'com.feelingmindful.roster.nightly';
 // phone is locked, which the nightly task needs. One constant, so tightening it to
 // NSFileProtectionComplete is a one-line change (extraction would then run on app open only).
 // ios/Core/DirectoryProtection.swift mirrors the value; plugin.test.ts holds them together.
+//
+// The entitlement is written unless the plugin option `dataProtection: false` says otherwise
+// (goodparts-oak6). The sideload variant says so: a free Personal Team's profile does not carry
+// the Data Protection capability, and Xcode refused to sign the build that claimed it on
+// 2026-11-06. Nothing is lost there: the class is iOS's default for an app's files, and
+// DirectoryProtection.swift sets it on the store directory as a file attribute either way.
 const DATA_PROTECTION_ENTITLEMENT = 'com.apple.developer.default-data-protection';
 const DATA_PROTECTION_CLASS = 'NSFileProtectionCompleteUntilFirstUserAuthentication';
 const PROCESSING_MODE = 'processing';
@@ -40,11 +46,18 @@ function isPrivateCloudComputeEnabled(options, env) {
   return (env || {})[ENV_FLAG] === '1';
 }
 
-/** Pure: the entitlements with the PCC key present only when enabled, and data protection always. */
-function applyEntitlements(entitlements, enabled) {
-  const out = { ...entitlements, [DATA_PROTECTION_ENTITLEMENT]: DATA_PROTECTION_CLASS };
+/** Pure: whether this build claims the data-protection entitlement. Only the option turns it off. */
+function isDataProtectionEnabled(options) {
+  return !(options && options.dataProtection === false);
+}
+
+/** Pure: the entitlements with each key present only when its build claims it. */
+function applyEntitlements(entitlements, enabled, dataProtection = true) {
+  const out = { ...entitlements };
   if (enabled) out[PCC_ENTITLEMENT] = true;
   else delete out[PCC_ENTITLEMENT];
+  if (dataProtection) out[DATA_PROTECTION_ENTITLEMENT] = DATA_PROTECTION_CLASS;
+  else delete out[DATA_PROTECTION_ENTITLEMENT];
   return out;
 }
 
@@ -71,8 +84,9 @@ function applyBackgroundTask(infoPlist) {
 function withRosterFoundationModels(config, options) {
   const { withEntitlementsPlist, withInfoPlist } = require('expo/config-plugins');
   const enabled = isPrivateCloudComputeEnabled(options, process.env);
+  const dataProtection = isDataProtectionEnabled(options);
   config = withEntitlementsPlist(config, (config) => {
-    config.modResults = applyEntitlements(config.modResults, enabled);
+    config.modResults = applyEntitlements(config.modResults, enabled, dataProtection);
     return config;
   });
   return withInfoPlist(config, (config) => {
@@ -83,6 +97,7 @@ function withRosterFoundationModels(config, options) {
 
 module.exports = withRosterFoundationModels;
 module.exports.isPrivateCloudComputeEnabled = isPrivateCloudComputeEnabled;
+module.exports.isDataProtectionEnabled = isDataProtectionEnabled;
 module.exports.applyEntitlements = applyEntitlements;
 module.exports.applyInfoPlist = applyInfoPlist;
 module.exports.applyBackgroundTask = applyBackgroundTask;
