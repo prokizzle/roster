@@ -9,7 +9,7 @@ import { DISCLOSURE, MODEL_UNAVAILABLE, noteCountRecap, READY, WELCOME } from '.
 import { PAYWALL_COPY, planLabel, primaryLabel } from './paywall';
 import { ROSTER, weekOf } from './roster';
 import { SAMPLE } from './sample';
-import { SETTINGS } from './settings';
+import { SETTINGS, versionLine } from './settings';
 import { stringsIn, voiceIssues } from './voice';
 
 /** Every bundled string, with each function called on sample arguments. */
@@ -26,6 +26,7 @@ const ALL_STRINGS: readonly string[] = [
   primaryLabel('annual', true),
   primaryLabel('monthly', true),
   weekOf('2026-11-02'),
+  versionLine('0.1.0'),
   SAMPLE_EPISODE.title,
   SAMPLE_EPISODE.episode,
 ];

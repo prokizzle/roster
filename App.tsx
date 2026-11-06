@@ -45,7 +45,7 @@ const screensFor = (actions: ShellActions): TabScreens => ({
   notes: () => <NotesScreen />,
   roster: () => <RosterScreen />,
   episode: () => <EpisodeGate purchasesConfigured={purchasesConfigured} model={actions.model} onOpenSample={actions.openSample} onOpenSettings={actions.openSettings} />,
-  settings: () => <SettingsScreen onOpenSample={actions.openSample} onDeleteEverything={actions.deleteEverything} />,
+  settings: () => <SettingsScreen purchasesConfigured={purchasesConfigured} onOpenSample={actions.openSample} onDeleteEverything={actions.deleteEverything} />,
 });
 
 export default function App() {

@@ -10,5 +10,5 @@ export { DISCLOSURE, MODEL_UNAVAILABLE, noteCountRecap, READY, WELCOME } from '.
 export { PAYWALL_COPY, type Plan, planLabel, primaryLabel } from './paywall';
 export { ROSTER, weekOf } from './roster';
 export { SAMPLE } from './sample';
-export { SETTINGS } from './settings';
+export { SETTINGS, versionLine } from './settings';
 export { stringsIn, type VoiceIssue, voiceIssues } from './voice';

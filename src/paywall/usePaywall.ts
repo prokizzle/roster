@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Purchases from 'react-native-purchases';
 import type { Plan } from '../copy';
-import { type EpisodePackages, isCancelled, isPending, pickPackages, restoreOutcome, trialApplies } from './packages';
+import { restorePurchases } from '../purchases/restore';
+import { type EpisodePackages, isCancelled, isPending, pickPackages, trialApplies } from './packages';
 
 /** `trial`: the annual plan's free week applies to this account (packages.ts `trialApplies`). */
 export type OfferingsState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; packages: EpisodePackages; trial: boolean };
@@ -113,9 +114,7 @@ export function usePaywall(configured: boolean): PaywallController {
   }, [offerings, selected, run]);
 
   const restore = useCallback(() => {
-    // With no SDK key there is nothing to ask; say the store could not be reached rather than
-    // hand an unconfigured SDK a call it rejects.
-    void run('restoring', () => (configured ? Purchases.restorePurchases().then(restoreOutcome, () => 'restoreFailed') : Promise.resolve('restoreFailed')), 'restoreFailed');
+    void run('restoring', () => restorePurchases(configured), 'restoreFailed');
   }, [configured, run]);
 
   return { offerings, selected, busy, notice, select, purchase, restore, retry };
