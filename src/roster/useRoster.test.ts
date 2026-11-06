@@ -93,6 +93,25 @@ describe('useRoster (goodparts-xc4g)', () => {
     expect(hook.result.current.state.status).toBe('ready');
   });
 
+  it('tells onChanged after each write the store took, rename and undo, not after a refused one (goodparts-5jwk)', async () => {
+    const store = fakeStore([person('a', { nickname: 'gym guy' })]);
+    const onChanged = vi.fn();
+    const { result } = renderHook(() => useRoster({ openStore: async () => store as unknown as RosterStore, active: true, onChanged }));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    await act(async () => {
+      await result.current.rename(person('a'), 'Dr Zorvath');
+    });
+    expect(onChanged).not.toHaveBeenCalled();
+    await act(async () => {
+      await result.current.rename(person('a'), 'climber');
+    });
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await result.current.undo();
+    });
+    expect(onChanged).toHaveBeenCalledTimes(2);
+  });
+
   it('renames, then undo puts the old nickname back', async () => {
     const store = fakeStore([person('a', { nickname: 'gym guy' })]);
     const { result } = await ready(store);

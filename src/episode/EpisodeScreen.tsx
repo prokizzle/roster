@@ -13,7 +13,9 @@ import { EpisodeView } from './EpisodeView';
 import { runVoiceEval } from './eval/voice-eval';
 import { VoiceEvalPanel } from './eval/VoiceEvalPanel';
 import { localIsoDate, seedSampleWeek } from './sample-week';
+import { useRosterVersion } from '../roster/roster-changes';
 import { useRefreshAfterExtraction } from './useRefreshAfterExtraction';
+import { runStatus, useRetryWhenEmpty } from './useRetryWhenEmpty';
 import { useWeeklyEpisode, type WeeklyEpisodeRunner } from './useWeeklyEpisode';
 import { weeklyEpisode } from './weekly-episode';
 
@@ -62,7 +64,10 @@ export function EpisodeUnavailable({ onOpenSample, onOpenSettings }: EpisodeUnav
 function WeeklyEpisodeContainer() {
   const { state, retry, writeSample } = useWeeklyEpisode({ openStore, run, seedSample: sampleWeek ? (store) => seedSampleWeek(store) : undefined });
   const tab = useActiveTab();
-  useRefreshAfterExtraction(useExtractionState(appExtraction).extractedRuns, tab === null || tab === 'episode', state.status === 'working', retry);
+  const onScreen = tab === null || tab === 'episode';
+  useRefreshAfterExtraction(useExtractionState(appExtraction).extractedRuns, onScreen, state.status === 'working', retry);
+  // A rename or its undo can give an empty cast its first nickname (goodparts-5jwk).
+  useRetryWhenEmpty(useRosterVersion(), onScreen, runStatus(state), retry);
   const share = useCallback((text: string) => {
     Share.share({ message: text }).catch(() => undefined);
   }, []);

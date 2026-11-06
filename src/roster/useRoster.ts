@@ -23,6 +23,8 @@ export interface UseRosterOptions {
   extractedRuns?: number;
   /** Called with a caught error; never with a nickname. */
   onError?(error: unknown): void;
+  /** Called after each write the store took (goodparts-5jwk): other tabs may read the new roster. */
+  onChanged?(): void;
 }
 
 function messageFor(error: unknown): string | null {
@@ -49,12 +51,12 @@ const expected = (error: unknown) => messageFor(error) !== null;
  * change. Rename, pick and undo pick each keep the change they made in `lastChange`, so `undo`
  * puts it back. Only the newest load may set state, as in useWeekNotes.
  */
-export function useRoster({ openStore, active, extractedRuns = 0, onError }: UseRosterOptions) {
+export function useRoster({ openStore, active, extractedRuns = 0, onError, onChanged }: UseRosterOptions) {
   const [state, setState] = useState<RosterState>({ status: 'loading' });
   const [lastChange, setLastChange] = useState<Undoable | null>(null);
   const live = useRef(true);
-  const deps = useRef({ openStore, onError });
-  deps.current = { openStore, onError };
+  const deps = useRef({ openStore, onError, onChanged });
+  deps.current = { openStore, onError, onChanged };
   const generation = useRef(0);
 
   const load = useCallback(async () => {
@@ -101,6 +103,7 @@ export function useRoster({ openStore, active, extractedRuns = 0, onError }: Use
         return message ?? ROSTER.saveFailed;
       }
       setLastChange(undoable);
+      deps.current.onChanged?.();
       await load();
       return null;
     },

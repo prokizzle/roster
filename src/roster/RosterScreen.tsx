@@ -3,6 +3,7 @@ import { useExtractionState } from '../extract/useExtraction';
 import { useActiveTab } from '../navigation/AppShell';
 import { reportError } from '../observability/sentry';
 import { openAppStore } from '../store/app-store';
+import { appRosterChanges } from './roster-changes';
 import { RosterView } from './RosterView';
 import { useRoster } from './useRoster';
 
@@ -12,7 +13,13 @@ const onError = (error: unknown) => reportError(error, 'roster');
 export function RosterScreen() {
   const active = useActiveTab() === 'roster';
   const { extractedRuns } = useExtractionState(appExtraction);
-  const { state, lastChange, rename, pick, unpick, undo, history, retry } = useRoster({ openStore: openAppStore, active, extractedRuns, onError });
+  const { state, lastChange, rename, pick, unpick, undo, history, retry } = useRoster({
+    openStore: openAppStore,
+    active,
+    extractedRuns,
+    onError,
+    onChanged: appRosterChanges.bump,
+  });
   return (
     <RosterView
       state={state}
