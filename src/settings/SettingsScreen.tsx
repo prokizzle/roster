@@ -12,6 +12,8 @@ import { useRestore } from './useRestore';
 export interface SettingsScreenProps {
   /** The result of `configurePurchases()`; false means Restore reads as the store not answering. */
   purchasesConfigured: boolean;
+  /** The sideload build (goodparts-oak6, decision 012): episodes are free, so there is no Restore row. */
+  episodesFree?: boolean;
   onOpenSample(): void;
   /** Erases the store and the onboarding flag; the app starts over at the welcome screen. */
   onDeleteEverything(): Promise<void>;
@@ -48,7 +50,7 @@ function RestoreRow({ configured }: { configured: boolean }) {
  * Settings (goodparts-fzhh, goodparts-5uod): the sample week, Restore Purchases, the privacy and
  * support pages, "Delete everything", which the disclosure promises, and the app's version.
  */
-export function SettingsScreen({ purchasesConfigured, onOpenSample, onDeleteEverything, confirm = alertConfirmDelete, openUrl = openInBrowser }: SettingsScreenProps) {
+export function SettingsScreen({ purchasesConfigured, episodesFree = false, onOpenSample, onDeleteEverything, confirm = alertConfirmDelete, openUrl = openInBrowser }: SettingsScreenProps) {
   const [version] = useState(appVersion);
   const [deleting, setDeleting] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -75,7 +77,7 @@ export function SettingsScreen({ purchasesConfigured, onOpenSample, onDeleteEver
       <View style={styles.group}>
         <LinkButton label={SETTINGS.sample} onPress={onOpenSample} />
       </View>
-      <RestoreRow configured={purchasesConfigured} />
+      {episodesFree ? null : <RestoreRow configured={purchasesConfigured} />}
       <View style={styles.group}>
         {(['privacy', 'support'] as const satisfies readonly SettingsLink[]).map((link) => (
           <LinkButton key={link} label={SETTINGS[link]} onPress={() => openUrl(SETTINGS_LINKS[link])} />

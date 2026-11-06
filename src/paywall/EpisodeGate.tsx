@@ -12,6 +12,11 @@ import { usePaywall } from './usePaywall';
 export interface EpisodeGateProps {
   /** The result of `configurePurchases()`; false means no SDK key, so the episode stays locked. */
   purchasesConfigured: boolean;
+  /**
+   * The sideload build (goodparts-oak6, decision 012): the episode is free, RevenueCat is never
+   * asked, and the paywall and Restore never render. Store builds leave it off.
+   */
+  episodesFree?: boolean;
   /** The root's one Apple Intelligence check (goodparts-fzhh, `Root`); never a second `useModelAvailability`. */
   model: ModelAvailabilityStatus;
   onOpenSample(): void;
@@ -55,10 +60,11 @@ function Paywall({ configured, onNotNow }: { configured: boolean; onNotNow(): vo
  * The Episode tab (goodparts-dsvh), in this order: a device without Apple Intelligence sees that
  * fallback and never a paywall for something that cannot run (goodparts-fzhh); then the paywall
  * until the `episodes` entitlement is active; then the episode. The roster, nicknames and share
- * text are free elsewhere (decision 003).
+ * text are free elsewhere (decision 003). With `episodesFree` the paywall step is skipped.
  */
-export function EpisodeGate({ purchasesConfigured, model, onOpenSample, onOpenSettings }: EpisodeGateProps) {
-  const entitlement = useEpisodesEntitlement(purchasesConfigured);
+export function EpisodeGate({ purchasesConfigured, episodesFree = false, model, onOpenSample, onOpenSettings }: EpisodeGateProps) {
+  // Free episodes never read RevenueCat, even when a key reached the build by mistake.
+  const entitlement = useEpisodesEntitlement(purchasesConfigured && !episodesFree);
   const [dismissed, setDismissed] = useState(false);
   const notNow = useCallback(() => setDismissed(true), []);
   const reopen = useCallback(() => setDismissed(false), []);
@@ -72,7 +78,7 @@ export function EpisodeGate({ purchasesConfigured, model, onOpenSample, onOpenSe
       </View>
     );
   }
-  if (entitlement.entitled) return <EpisodeScreen />;
+  if (episodesFree || entitlement.entitled) return <EpisodeScreen />;
   if (dismissed) return <LockedNote onOpen={reopen} />;
   return <Paywall configured={purchasesConfigured} onNotNow={notNow} />;
 }

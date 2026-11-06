@@ -13,6 +13,7 @@ import { NotesScreen } from './src/notes/NotesScreen';
 import { initSentry, reportError } from './src/observability/sentry';
 import { onDeviceProbe, openSystemSettings } from './src/onboarding';
 import { prefsStorage } from './src/onboarding/prefs-storage';
+import { isFreeEpisodesEnabled } from './src/config/free-episodes';
 import { EpisodeGate } from './src/paywall/EpisodeGate';
 import { configurePurchases } from './src/purchases/configure';
 import { RosterScreen } from './src/roster/RosterScreen';
@@ -23,10 +24,14 @@ import { appStore } from './src/store/app-store';
 // event and breadcrumb is rebuilt from an allowlist first (src/observability/scrub.ts).
 initSentry();
 
+// The sideload build (goodparts-oak6, decision 012) sets EXPO_PUBLIC_ROSTER_FREE_EPISODES=1: the
+// episode is free and RevenueCat is never configured. Read literally, so Expo inlines it.
+const episodesFree = isFreeEpisodesEnabled(process.env.EXPO_PUBLIC_ROSTER_FREE_EPISODES);
+
 // RevenueCat (goodparts-dsvh, decision 003): configured once at start with the public key alone, so
 // RevenueCat's anonymous id for this install is the app user id. Without EXPO_PUBLIC_RC_IOS_KEY
 // this is false and the episode stays locked.
-const purchasesConfigured = configurePurchases();
+const purchasesConfigured = episodesFree ? false : configurePurchases();
 
 // Extraction (goodparts-vj8u): the nightly BGProcessingTask runs the same path a note save does.
 startNightlyExtraction(appExtraction, {
@@ -44,8 +49,8 @@ const deps: RootDeps = { prefs: prefsStorage(), probe: onDeviceProbe, store: app
 const screensFor = (actions: ShellActions): TabScreens => ({
   notes: () => <NotesScreen />,
   roster: () => <RosterScreen />,
-  episode: () => <EpisodeGate purchasesConfigured={purchasesConfigured} model={actions.model} onOpenSample={actions.openSample} onOpenSettings={actions.openSettings} />,
-  settings: () => <SettingsScreen purchasesConfigured={purchasesConfigured} onOpenSample={actions.openSample} onDeleteEverything={actions.deleteEverything} />,
+  episode: () => <EpisodeGate episodesFree={episodesFree} purchasesConfigured={purchasesConfigured} model={actions.model} onOpenSample={actions.openSample} onOpenSettings={actions.openSettings} />,
+  settings: () => <SettingsScreen episodesFree={episodesFree} purchasesConfigured={purchasesConfigured} onOpenSample={actions.openSample} onDeleteEverything={actions.deleteEverything} />,
 });
 
 export default function App() {

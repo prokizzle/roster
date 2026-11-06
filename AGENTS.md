@@ -12,6 +12,14 @@ Expo-API code.
 
 ## Identity
 - Slug `roster`, bundle id and Android package `com.feelingmindful.roster`, scheme `roster`.
+- The personal sideload build (goodparts-oak6, decision 012) is the variant `ROSTER_VARIANT=sideload`
+  in `app.config.js`: bundle id `com.feelingmindful.roster.sideload`, no team, EAS Update off,
+  PCC off, no Sentry plugin, and the paywall off through `EXPO_PUBLIC_ROSTER_FREE_EPISODES=1`
+  (`src/config/free-episodes.ts`). `scripts/sideload-prebuild.mjs` prepares its Xcode project and
+  `docs/sideload-runbook.md` is the install and 7-day re-sign procedure. Unset, `app.config.js`
+  returns `app.json` unchanged, so the store configuration and the fingerprint do not move. Nick
+  signs in to Xcode and installs it himself; agents never touch his Apple ID. A `.env.local` in a
+  checkout makes every Expo command there build the sideload variant until it is deleted.
 - iOS deployment target 27.0 (`expo-build-properties`), so Foundation Models' iOS 27 APIs,
   including `PrivateCloudComputeLanguageModel`, need no availability gates.
 - `runtimeVersion.policy: fingerprint`. Any lockfile change moves the runtime version and needs
@@ -54,7 +62,8 @@ limits (decision 010); `all-copy.test.ts` holds them to the same check as the ap
 must change without a store build.
 
 ## Purchases
-`src/purchases/`: RevenueCat for the paid weekly episode (goodparts-22y, decision 003). Its own
+`src/purchases/`: RevenueCat for the paid weekly episode (goodparts-22y, decision 003); the sideload
+build skips all of it (`episodesFree` on `EpisodeGate`, decision 012). Its own
 RevenueCat project, entitlement `episodes`. The app never sets a RevenueCat app user id, so the
 shared Supabase uid cannot reach RevenueCat; a test enforces it. `useEpisodesEntitlement` stays
 locked until CustomerInfo says the entitlement is active. The public key is EAS env

@@ -62,6 +62,13 @@ describe('SettingsScreen (goodparts-5uod)', () => {
     expect(screen.getByText(versionLine('1.0.0'))).toBeTruthy();
   });
 
+  it('hides Restore Purchases when episodes are free (goodparts-oak6, the sideload build)', () => {
+    render(<SettingsScreen episodesFree purchasesConfigured={false} onOpenSample={vi.fn()} onDeleteEverything={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: PAYWALL_COPY.restore })).toBeNull();
+    expect(screen.getByRole('button', { name: SETTINGS.deleteAll })).toBeInTheDocument();
+    expect(purchases.restorePurchases).not.toHaveBeenCalled();
+  });
+
   it('restores purchases with the paywall\'s flow and says what it found', async () => {
     const spy = purchases.restorePurchases.mockResolvedValueOnce(entitled).mockResolvedValueOnce({ entitlements: { active: {} } }).mockRejectedValueOnce(new Error('offline'));
     render(<SettingsScreen purchasesConfigured onOpenSample={vi.fn()} onDeleteEverything={vi.fn()} />);

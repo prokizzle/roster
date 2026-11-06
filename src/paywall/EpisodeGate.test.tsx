@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EpisodesEntitlementState } from '../purchases/useEpisodesEntitlement';
 
 const entitlement = vi.hoisted(() => ({ state: { status: 'loading', entitled: false } as EpisodesEntitlementState }));
-vi.mock('../purchases/useEpisodesEntitlement', () => ({ useEpisodesEntitlement: () => entitlement.state }));
+const useEntitlement = vi.hoisted(() => vi.fn());
+vi.mock('../purchases/useEpisodesEntitlement', () => ({ useEpisodesEntitlement: (configured: boolean) => useEntitlement(configured) ?? entitlement.state }));
 vi.mock('../episode/EpisodeScreen', () => ({ EpisodeScreen: () => <Text>the episode</Text>, EpisodeUnavailable: () => <Text>needs Apple Intelligence</Text> }));
 
 const paywall = vi.hoisted(() => ({ offerings: { status: 'error' as const }, selected: 'annual' as const, busy: 'idle' as const, notice: null, select: vi.fn(), purchase: vi.fn(), restore: vi.fn(), retry: vi.fn() }));
@@ -90,6 +91,39 @@ describe('EpisodeGate', () => {
     expect(screen.getByText(/Notes, roster and nicknames are free, because I'm generous\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Babe. You need the episodes.' }));
     expect(screen.getByRole('heading', { name: 'Babe. You need the episodes.' })).toBeInTheDocument();
+  });
+
+  describe('with free episodes (goodparts-oak6, the sideload build)', () => {
+    const free = { ...gateProps, episodesFree: true, purchasesConfigured: false } as const;
+
+    it('shows the episode with purchases off, and asks RevenueCat nothing', () => {
+      entitlement.state = { status: 'unavailable', entitled: false };
+      render(<EpisodeGate {...free} />);
+      expect(screen.getByText('the episode')).toBeInTheDocument();
+      expect(screen.queryByRole('progressbar')).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Babe. You need the episodes.' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Restore Purchases' })).toBeNull();
+      expect(useEntitlement).toHaveBeenCalledWith(false);
+      expect(useEntitlement).not.toHaveBeenCalledWith(true);
+    });
+
+    it('still passes purchases off to the entitlement hook when a key is configured by mistake', () => {
+      entitlement.state = { status: 'ready', entitled: false };
+      render(<EpisodeGate {...free} purchasesConfigured />);
+      expect(screen.getByText('the episode')).toBeInTheDocument();
+      expect(useEntitlement).toHaveBeenCalledWith(false);
+    });
+
+    it('keeps the Apple Intelligence fallback and the model check ahead of the episode', () => {
+      entitlement.state = { status: 'unavailable', entitled: false };
+      const off = render(<EpisodeGate {...free} model="unavailable" />);
+      expect(screen.getByText('needs Apple Intelligence')).toBeInTheDocument();
+      expect(screen.queryByText('the episode')).toBeNull();
+      off.unmount();
+      render(<EpisodeGate {...free} model="checking" />);
+      expect(screen.getByRole('progressbar')).toBeInTheDocument();
+      expect(screen.queryByText('the episode')).toBeNull();
+    });
   });
 
   it('opens the Terms and Privacy links', () => {
