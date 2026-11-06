@@ -6,7 +6,7 @@ import type { SqlDriver } from './driver';
  * `PRAGMA user_version`; a new version appends a step, never edits an old one. Nothing here is
  * synced anywhere: the wiki locks first names and notes to the phone.
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const MIGRATIONS: readonly string[] = [
   `
@@ -96,6 +96,12 @@ export const MIGRATIONS: readonly string[] = [
   CREATE TRIGGER notes_reopen_on_delete AFTER DELETE ON notes BEGIN
     UPDATE weeks SET status = 'pending', extracted_at = NULL, revision = revision + 1 WHERE id = OLD.week_id;
   END;
+  `,
+  // goodparts-xc4g: the pick. One roster person picked, the others archived with the same stamp;
+  // undo clears both. Archived people keep their mentions and stay linkable.
+  `
+  ALTER TABLE people ADD COLUMN picked_at TEXT;
+  ALTER TABLE people ADD COLUMN archived_at TEXT;
   `,
 ];
 

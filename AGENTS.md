@@ -112,7 +112,7 @@ tab under the TestFlight-only sample-week flag, outside `EpisodeView`, and share
 on plain React Native with no navigation library, so it adds no native module and leaves the
 fingerprint alone. `tabs.ts` is the tab list. `AppShell` mounts a screen on its tab's first open
 and keeps it mounted while hidden, so the episode is not rewritten and a draft is not lost on a
-tab switch. `App.tsx` passes the screens. A new screen replaces its `PlaceholderScreen` there.
+tab switch. `App.tsx` passes the screens. Every tab now has its screen.
 Use RN's `role`/`aria-*` props, not `accessibilityState`: react-native-web, which the tests
 render through, maps only the former.
 
@@ -126,6 +126,16 @@ text `extractWeek` reads. `useWeekNotes` loads and writes; `NotesView` is presen
 and Episode share one connection, `openAppStore` (`src/store/app-store.ts`). A failed write is
 reported under the `notes` stage with its error class only; the text never leaves the phone.
 
+## Roster (goodparts-xc4g)
+`src/roster/` is the Roster tab: people under their nicknames in four sections (the pick, the open
+roster, friends and family, the archive), a detail view with each mention's context by week, rename,
+and the pick, each with one-step undo. Decision 011. Never render `firstName`, `knownAs` or an alias;
+a person without a nickname shows `ROSTER.unnamed`. No counts, streaks or scores. The writes are in
+`src/store/people.ts` (schema v5: `people.picked_at`, `people.archived_at`); a pick archives the other
+roster people in one statement. `listPeople` returns archived people too, so extraction keeps
+linking them. `useRoster` reloads each time the tab comes on screen. The strings are `ROSTER` in
+`src/copy/roster.ts` (decision 010).
+
 ## Error monitoring
 `src/observability/`: Sentry, project `roster-ios`, errors only (goodparts-3gt.3, decision 006).
 Off unless the build has EAS env `EXPO_PUBLIC_SENTRY_DSN`. `scrub.ts` rebuilds every event and
@@ -137,8 +147,7 @@ included.
 ## What is not here yet
 - No Supabase client, by design (decision 007). `@supabase/supabase-js` left the app in
   goodparts-cdd9; `src/config/no-backend.test.ts` fails if any `@supabase/*` package returns.
-- The Roster screen (goodparts-xc4g); its tab shows `PlaceholderScreen` until then. Settings has
-  only the sample week and "Delete everything" (goodparts-fzhh, decision 008) until
+- Settings has only the sample week and "Delete everything" (goodparts-fzhh, decision 008) until
   goodparts-5uod. Notes covers the current week only; there is no list of past weeks yet.
 - The recorded episode fixture.
 - The privacy page `PAYWALL_LINKS.privacy` points at; the store build waits for it (and Nick's text).

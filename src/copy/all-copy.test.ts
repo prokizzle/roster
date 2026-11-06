@@ -4,17 +4,17 @@ import { containsTerm } from '../seed/schema';
 import { loadSeedPack } from '../seed';
 import { EPISODE_COPY, TEMPLATE_RECAP, VOICE_EVAL_COPY } from './episode';
 import { EXTRACTION_COPY } from './extraction';
-import { NAVIGATION_COPY } from './navigation';
 import { NOTES_COPY } from './notes';
 import { DISCLOSURE, MODEL_UNAVAILABLE, noteCountRecap, READY, WELCOME } from './onboarding';
 import { PAYWALL_COPY, planLabel, primaryLabel } from './paywall';
+import { ROSTER, weekOf } from './roster';
 import { SAMPLE } from './sample';
 import { SETTINGS } from './settings';
 import { stringsIn, voiceIssues } from './voice';
 
 /** Every bundled string, with each function called on sample arguments. */
 const ALL_STRINGS: readonly string[] = [
-  ...stringsIn([EPISODE_COPY, TEMPLATE_RECAP, VOICE_EVAL_COPY, EXTRACTION_COPY, NAVIGATION_COPY, NOTES_COPY, DISCLOSURE, MODEL_UNAVAILABLE, READY, WELCOME, PAYWALL_COPY, SAMPLE, SETTINGS]),
+  ...stringsIn([EPISODE_COPY, TEMPLATE_RECAP, VOICE_EVAL_COPY, EXTRACTION_COPY, NOTES_COPY, ROSTER, DISCLOSURE, MODEL_UNAVAILABLE, READY, WELCOME, PAYWALL_COPY, SAMPLE, SETTINGS]),
   noteCountRecap(1),
   noteCountRecap(4),
   NOTES_COPY.noteTooLong(2000),
@@ -25,6 +25,7 @@ const ALL_STRINGS: readonly string[] = [
   planLabel('monthly', '€4,99', true),
   primaryLabel('annual', true),
   primaryLabel('monthly', true),
+  weekOf('2026-11-02'),
   SAMPLE_EPISODE.title,
   SAMPLE_EPISODE.episode,
 ];

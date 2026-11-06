@@ -9,9 +9,9 @@ const ids = () => `id-${++seq}`;
 const freshStore = () => openRosterStore(nodeSqliteDriver(), { newId: ids });
 
 describe('re-extraction support in the store (goodparts-vj8u)', () => {
-  it('is schema version 4', () => {
-    expect(SCHEMA_VERSION).toBe(4);
-    expect(MIGRATIONS).toHaveLength(4);
+  it('is schema version 5', () => {
+    expect(SCHEMA_VERSION).toBe(5);
+    expect(MIGRATIONS).toHaveLength(5);
   });
 
   it('bumps a week’s revision on every note change', async () => {
@@ -73,7 +73,7 @@ describe('re-extraction support in the store (goodparts-vj8u)', () => {
 
     const store = await openRosterStore(driver, { newId: ids });
     const [{ user_version }] = await driver.all<{ user_version: number }>('PRAGMA user_version');
-    expect(user_version).toBe(4);
+    expect(user_version).toBe(SCHEMA_VERSION);
     expect(await store.listWeeks()).toEqual(
       expect.arrayContaining([
         { id: 'w1', startsOn: '2026-10-26', status: 'extracted', extractedAt: t },
@@ -86,6 +86,8 @@ describe('re-extraction support in the store (goodparts-vj8u)', () => {
       ['p1', 'Theo from the gym', 'Deadlift Spotter', ['calm'], ['gym Theo']],
       ['p2', 'Rhea', null, [], []],
     ]);
+    // Migration 5 (goodparts-xc4g): nobody is picked or archived after the upgrade.
+    expect(people.every((p) => p.pickedAt === null && p.archivedAt === null)).toBe(true);
     expect((await store.notesForWeek('w1')).map((n) => n.text)).toEqual(['Gym with Theo.']);
     expect((await store.notesForWeek('w2')).map((n) => n.text)).toEqual(['Rhea texted.']);
     expect((await store.mentionsForWeek('w1')).map((m) => [m.id, m.personId, m.link])).toEqual([

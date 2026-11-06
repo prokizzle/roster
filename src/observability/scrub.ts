@@ -20,7 +20,7 @@ import type { Breadcrumb, Event, Exception, StackFrame } from '@sentry/core';
 import type { FailureCode } from '../../modules/foundation-models/src/types';
 
 /** Where in the app an error happened. A new stage is added here before it is reported. */
-export const ROSTER_STAGES = ['startup', 'availability', 'respond', 'nightly', 'purchases', 'notes', 'extraction'] as const;
+export const ROSTER_STAGES = ['startup', 'availability', 'respond', 'nightly', 'purchases', 'notes', 'extraction', 'roster'] as const;
 export type RosterStage = (typeof ROSTER_STAGES)[number];
 
 /** Every code the Foundation Models module emits. A Record, so a new FailureCode fails typecheck here. */
@@ -77,6 +77,9 @@ export const ERROR_CLASSES: ReadonlySet<string> = new Set([
   'NoteTextError',
   'NoteMissingError',
   'StoreResetError',
+  'NicknameError',
+  'PersonMissingError',
+  'PickKindError',
 ]);
 
 const STAGES: ReadonlySet<string> = new Set(ROSTER_STAGES);

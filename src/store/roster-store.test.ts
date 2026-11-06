@@ -44,8 +44,8 @@ describe('people', () => {
     await store.addPerson({ knownAs: 'Mom', kind: 'family', nickname: null, firstName: null, traits: [], aliases: [] });
     const people = await store.listPeople();
     expect(people).toEqual([
-      { id: 'id-1', knownAs: 'Marcus the ER nurse', kind: 'roster', nickname: 'Night Shift', firstName: 'Marcus', traits: ['calm'], aliases: ['the nurse'] },
-      { id: 'id-2', knownAs: 'Mom', kind: 'family', nickname: null, firstName: null, traits: [], aliases: [] },
+      { id: 'id-1', knownAs: 'Marcus the ER nurse', kind: 'roster', nickname: 'Night Shift', firstName: 'Marcus', traits: ['calm'], aliases: ['the nurse'], pickedAt: null, archivedAt: null },
+      { id: 'id-2', knownAs: 'Mom', kind: 'family', nickname: null, firstName: null, traits: [], aliases: [], pickedAt: null, archivedAt: null },
     ]);
   });
 

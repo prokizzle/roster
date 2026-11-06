@@ -4,11 +4,16 @@ import type { SqlDriver } from './driver';
 import { episodeQueries } from './episodes';
 import { migrate } from './migrations';
 import { type Note, noteQueries } from './notes';
+import { type HistoryEntry, peopleQueries } from './people';
 import { mentionWrites, revisionQueries } from './week-writes';
 
 /** A roster person as stored: link.ts's view plus their traits. */
 export interface StoredPerson extends RosterPerson {
   traits: string[];
+  /** When they were picked (goodparts-xc4g); null when not picked. */
+  pickedAt: string | null;
+  /** When a pick of someone else archived them; null while on the open roster. */
+  archivedAt: string | null;
 }
 
 export interface NewPerson {
@@ -93,6 +98,16 @@ export interface RosterStore {
   removeNote(noteId: string): Promise<void>;
   /** A week's notes by day, then by when they were written. */
   notesForWeek(weekId: string): Promise<Note[]>;
+  /** Renames a nickname (NicknameError, PersonMissingError); the old one becomes an alias. */
+  renameNickname(personId: string, nickname: string): Promise<void>;
+  /** Undoes a rename: the previous nickname, or none, back as it was (PersonMissingError). */
+  restoreNickname(personId: string, nickname: string | null): Promise<void>;
+  /** Picks a roster person and archives the rest of the roster (PickKindError, PersonMissingError). */
+  pickPerson(personId: string): Promise<void>;
+  /** Undoes the pick: the whole roster reopens. */
+  unpick(): Promise<void>;
+  /** A person's mentions with their weeks, newest first. */
+  historyFor(personId: string): Promise<HistoryEntry[]>;
   /** Empties every table. Delete-account calls this, then the driver's file removal. */
   wipe(): Promise<void>;
   close(): Promise<void>;
@@ -113,6 +128,8 @@ interface PersonRow {
   nickname: string | null;
   first_name: string | null;
   traits: string;
+  picked_at: string | null;
+  archived_at: string | null;
 }
 interface AliasRow {
   person_id: string;
@@ -158,7 +175,7 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
   await migrate(driver);
 
   const listPeople = async (): Promise<StoredPerson[]> => {
-    const rows = await driver.all<PersonRow>('SELECT id, kind, known_as, nickname, first_name, traits FROM people ORDER BY created_at, rowid');
+    const rows = await driver.all<PersonRow>('SELECT id, kind, known_as, nickname, first_name, traits, picked_at, archived_at FROM people ORDER BY created_at, rowid');
     const aliases = await driver.all<AliasRow>('SELECT person_id, alias FROM aliases ORDER BY rowid');
     return rows.map((r) => ({
       id: r.id,
@@ -168,6 +185,8 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
       firstName: r.first_name,
       traits: parseStrings(r.traits),
       aliases: aliases.filter((a) => a.person_id === r.id).map((a) => a.alias),
+      pickedAt: r.picked_at,
+      archivedAt: r.archived_at,
     }));
   };
 
@@ -186,7 +205,7 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
         [id, person.kind, person.knownAs, person.nickname, person.firstName, JSON.stringify(person.traits), stamp, stamp],
       );
       for (const alias of person.aliases) await addAlias(id, alias);
-      return { id, knownAs: person.knownAs, kind: person.kind, nickname: person.nickname, firstName: person.firstName, traits: [...person.traits], aliases: [...person.aliases] };
+      return { id, knownAs: person.knownAs, kind: person.kind, nickname: person.nickname, firstName: person.firstName, traits: [...person.traits], aliases: [...person.aliases], pickedAt: null, archivedAt: null };
     },
     addAlias,
     async removePerson(personId) {
@@ -240,6 +259,7 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
     },
     ...episodeQueries(driver, now),
     ...noteQueries(driver, now, newId),
+    ...peopleQueries(driver, now),
     ...revisionQueries(driver, now),
     ...mentionWrites(driver, now, newId),
     async wipe() {

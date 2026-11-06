@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 import { AppShell, type TabScreens } from './AppShell';
-import { PlaceholderScreen } from './PlaceholderScreen';
 
 function Counter({ name, onMount }: { name: string; onMount?: () => void }) {
   const [count, setCount] = useState(0);
@@ -79,13 +78,5 @@ describe('AppShell', () => {
     render(<AppShell screens={screensWith()} initialTab="episode" />);
     expect(tab('Episode')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('episode 0')).toBeVisible();
-  });
-});
-
-describe('PlaceholderScreen', () => {
-  it('names the section and says it is not built yet', () => {
-    render(<PlaceholderScreen title="Roster" />);
-    expect(screen.getByRole('heading', { name: 'Roster' })).toBeInTheDocument();
-    expect(screen.getByText('Not built yet. Patience, babe.')).toBeInTheDocument();
   });
 });

@@ -9,13 +9,13 @@ import { ExtractionOnOpen } from './src/extract/ExtractionOnOpen';
 import { startNightlyExtraction } from './src/extract/nightly-extraction';
 import { AppShell, type TabScreens } from './src/navigation/AppShell';
 import { colors } from './src/navigation/colors';
-import { PlaceholderScreen } from './src/navigation/PlaceholderScreen';
 import { NotesScreen } from './src/notes/NotesScreen';
 import { initSentry, reportError } from './src/observability/sentry';
 import { onDeviceProbe, openSystemSettings } from './src/onboarding';
 import { prefsStorage } from './src/onboarding/prefs-storage';
 import { EpisodeGate } from './src/paywall/EpisodeGate';
 import { configurePurchases } from './src/purchases/configure';
+import { RosterScreen } from './src/roster/RosterScreen';
 import { SettingsScreen } from './src/settings/SettingsScreen';
 import { appStore } from './src/store/app-store';
 
@@ -38,12 +38,12 @@ startNightlyExtraction(appExtraction, {
 const deps: RootDeps = { prefs: prefsStorage(), probe: onDeviceProbe, store: appStore, openSettings: openSystemSettings };
 
 // The four sections (goodparts-n4lq). Notes is typed or keyboard-dictated (goodparts-4h8f). Roster
-// is a placeholder until goodparts-xc4g; Settings is minimal until goodparts-5uod. EpisodeGate
-// (goodparts-dsvh) orders the Episode tab: the Apple Intelligence fallback, then the paywall, then
-// the episode. v1 has no sign-in (decision 007).
+// lists people by nickname, with rename and the pick (goodparts-xc4g); Settings is minimal until
+// goodparts-5uod. EpisodeGate (goodparts-dsvh) orders the Episode tab: the Apple Intelligence
+// fallback, then the paywall, then the episode. v1 has no sign-in (decision 007).
 const screensFor = (actions: ShellActions): TabScreens => ({
   notes: () => <NotesScreen />,
-  roster: () => <PlaceholderScreen title="Roster" />,
+  roster: () => <RosterScreen />,
   episode: () => <EpisodeGate purchasesConfigured={purchasesConfigured} model={actions.model} onOpenSample={actions.openSample} onOpenSettings={actions.openSettings} />,
   settings: () => <SettingsScreen onOpenSample={actions.openSample} onDeleteEverything={actions.deleteEverything} />,
 });

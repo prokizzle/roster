@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import type { StoredPerson } from '../store/roster-store';
+import { ROSTER, weekOf } from '../copy';
+import { displayName, rosterSections } from './sections';
+
+const p = (id: string, over: Partial<StoredPerson> = {}): StoredPerson => ({
+  id,
+  knownAs: `Zorvath ${id}`,
+  kind: 'roster',
+  nickname: `nick ${id}`,
+  firstName: 'Zorvath',
+  traits: [],
+  aliases: [],
+  pickedAt: null,
+  archivedAt: null,
+  ...over,
+});
+
+describe('roster sections (goodparts-xc4g)', () => {
+  it('shows the nickname, or the placeholder, never the first name or label', () => {
+    expect(displayName(p('a'))).toBe('nick a');
+    expect(displayName(p('b', { nickname: null }))).toBe(ROSTER.unnamed);
+  });
+
+  it('splits picked, open, archived roster people and everyone else', () => {
+    const people = [
+      p('a', { archivedAt: 't' }),
+      p('b', { pickedAt: 't' }),
+      p('c'),
+      p('mom', { kind: 'family' }),
+      p('d', { archivedAt: 't' }),
+    ];
+    const s = rosterSections(people);
+    expect(s.picked?.id).toBe('b');
+    expect(s.open.map((x) => x.id)).toEqual(['c']);
+    expect(s.archived.map((x) => x.id)).toEqual(['a', 'd']);
+    expect(s.others.map((x) => x.id)).toEqual(['mom']);
+  });
+
+  it('has no pick when nobody is picked', () => {
+    expect(rosterSections([p('a')]).picked).toBeNull();
+  });
+
+  it('names the week a mention came from', () => {
+    expect(weekOf('2026-11-02')).toBe('Week of 2 November');
+  });
+});
