@@ -27,7 +27,13 @@ export type ExtractionFailure = FailureReason | 'error';
 export type ExtractionState =
   | { kind: 'idle'; extractedRuns: number }
   | { kind: 'running'; done: number; total: number; extractedRuns: number }
-  | { kind: 'failed'; reason: ExtractionFailure; extractedRuns: number };
+  | { kind: 'failed'; reason: ExtractionFailure; weekStartsOn: string | null; extractedRuns: number };
+
+/**
+ * The failed state names the week it speaks for (goodparts-54ld): the Notes tab shows only the
+ * current week, so a status about an older week must say which, and must not promise an edit the
+ * person cannot make. `null` for `error`, which is no one week's.
+ */
 
 export interface ExtractionRunnerDeps {
   store: SharedStore;
@@ -69,10 +75,14 @@ const REASON_ORDER: readonly FailureReason[] = ['model', 'blocked', 'tooLong'];
  * Why each still-failed week failed, across runs: a request skips failed weeks, so this run's
  * summary alone cannot say what an older failure was. A week failed before this launch has no
  * remembered reason and counts as `model`, which offers "Try again" (a retry then names it).
+ * Of the weeks with the shown reason, the newest is named: the current week when it is one.
  */
-function failedReason(known: ReadonlyMap<string, FailureReason>, failedWeeks: readonly string[]): FailureReason | null {
-  const reasons = failedWeeks.map((startsOn) => known.get(startsOn) ?? 'model');
-  return REASON_ORDER.find((reason) => reasons.includes(reason)) ?? null;
+function failedWeek(known: ReadonlyMap<string, FailureReason>, failedWeeks: readonly string[]): { reason: FailureReason; weekStartsOn: string } | null {
+  const failures = failedWeeks.map((startsOn) => ({ weekStartsOn: startsOn, reason: known.get(startsOn) ?? 'model' }));
+  const reason = REASON_ORDER.find((r) => failures.some((f) => f.reason === r));
+  if (reason === undefined) return null;
+  const newest = failures.filter((f) => f.reason === reason).reduce((a, b) => (b.weekStartsOn > a.weekStartsOn ? b : a));
+  return { reason, weekStartsOn: newest.weekStartsOn };
 }
 
 /**
@@ -147,13 +157,13 @@ export function createExtractionRunner(deps: ExtractionRunnerDeps): ExtractionRu
     const failedWeeks = (await store.listWeeks()).filter((w) => w.status === 'failed').map((w) => w.startsOn);
     const updated = new Map([...reasons, ...summary.failed.map((f) => [f.weekStartsOn, f.reason] as const)]);
     reasons = new Map(failedWeeks.flatMap((startsOn) => (updated.has(startsOn) ? [[startsOn, updated.get(startsOn) as FailureReason] as const] : [])));
-    const reason = failedReason(reasons, failedWeeks);
-    if (reason === null) {
+    const failure = failedWeek(reasons, failedWeeks);
+    if (failure === null) {
       setState({ kind: 'idle', extractedRuns });
       return COMPLETED;
     }
-    setState({ kind: 'failed', reason, extractedRuns });
-    return failedResult(reason);
+    setState({ kind: 'failed', ...failure, extractedRuns });
+    return failedResult(failure.reason);
   };
 
   const runOnce = async (options: RunOptions): Promise<NightlyHandlerResult> => {
@@ -187,7 +197,7 @@ export function createExtractionRunner(deps: ExtractionRunnerDeps): ExtractionRu
         return COMPLETED;
       }
       deps.reportError(error);
-      setState({ kind: 'failed', reason: 'error', extractedRuns: extractedRuns() });
+      setState({ kind: 'failed', reason: 'error', weekStartsOn: null, extractedRuns: extractedRuns() });
       return failedResult('error');
     }
   };

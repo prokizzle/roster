@@ -85,5 +85,9 @@ describe('the facts under the voice', () => {
     expect(EXTRACTION_COPY.blocked).toMatch(/Apple Intelligence wouldn't read some of your notes/);
     expect(EXTRACTION_COPY.model).toMatch(/They're saved/);
     expect(EXTRACTION_COPY.error).toMatch(/They're saved/);
+    // goodparts-54ld: a past week's line keeps the guardrail fact and the saved promise, names the week.
+    expect(EXTRACTION_COPY.pastWeek.blocked('2026-10-26')).toMatch(/Apple Intelligence wouldn't read some of your notes from the week of 26 October.*They're saved/);
+    expect(EXTRACTION_COPY.pastWeek.tooLong('2026-10-26')).toMatch(/the week of 26 October.*They're saved/);
+    expect(EXTRACTION_COPY.pastWeek.model('2026-10-26')).toMatch(/the week of 26 October.*They're saved/);
   });
 });

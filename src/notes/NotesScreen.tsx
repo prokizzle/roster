@@ -24,7 +24,7 @@ export function NotesScreen() {
     <NotesView
       state={state}
       keyboardOffset={top}
-      status={<ExtractionStatus state={extraction} onRetry={retryExtraction} />}
+      status={<ExtractionStatus state={extraction} currentWeekStartsOn={state.status === 'ready' ? state.weekStartsOn : null} onRetry={retryExtraction} />}
       onAdd={add}
       onUpdate={update}
       onRemove={remove}

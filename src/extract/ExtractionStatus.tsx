@@ -5,11 +5,15 @@ import type { ExtractionState } from './extraction-runner';
 
 export interface ExtractionStatusProps {
   state: ExtractionState;
+  /** The week the Notes tab shows; `null` while it loads. */
+  currentWeekStartsOn: string | null;
   onRetry(): void;
 }
 
+type Failed = Extract<ExtractionState, { kind: 'failed' }>;
+
 /** A week too long to read fails the same way every time: no "Try again" (goodparts-kzmx). */
-const RETRYABLE: Record<Extract<ExtractionState, { kind: 'failed' }>['reason'], boolean> = {
+const RETRYABLE: Record<Failed['reason'], boolean> = {
   blocked: true,
   model: true,
   error: true,
@@ -19,8 +23,14 @@ const RETRYABLE: Record<Extract<ExtractionState, { kind: 'failed' }>['reason'], 
 const runningText = (state: Extract<ExtractionState, { kind: 'running' }>): string =>
   state.total > 1 ? EXTRACTION_COPY.progress(state.done, state.total) : EXTRACTION_COPY.running;
 
+/** The current week's line, or a past week's, which names it and promises no edit (goodparts-54ld). */
+const failedText = (state: Failed, currentWeekStartsOn: string | null): string => {
+  if (state.reason === 'error' || state.weekStartsOn === null || state.weekStartsOn === currentWeekStartsOn) return EXTRACTION_COPY[state.reason];
+  return EXTRACTION_COPY.pastWeek[state.reason](state.weekStartsOn);
+};
+
 /** One line under the week while its notes are read, or when reading them failed (goodparts-vj8u). */
-export function ExtractionStatus({ state, onRetry }: ExtractionStatusProps) {
+export function ExtractionStatus({ state, currentWeekStartsOn, onRetry }: ExtractionStatusProps) {
   if (state.kind === 'idle') return null;
   if (state.kind === 'running') {
     return (
@@ -32,7 +42,7 @@ export function ExtractionStatus({ state, onRetry }: ExtractionStatusProps) {
   }
   return (
     <View style={styles.bar} accessibilityLiveRegion="polite">
-      <Text style={[styles.text, styles.failed]}>{EXTRACTION_COPY[state.reason]}</Text>
+      <Text style={[styles.text, styles.failed]}>{failedText(state, currentWeekStartsOn)}</Text>
       {RETRYABLE[state.reason] ? (
         <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}>
           <Text style={styles.retryLabel}>{EXTRACTION_COPY.tryAgain}</Text>

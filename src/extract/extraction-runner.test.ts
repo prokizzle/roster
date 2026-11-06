@@ -113,7 +113,7 @@ describe('createExtractionRunner (goodparts-vj8u)', () => {
       reportError: vi.fn(),
     });
     await mixed.request();
-    expect(mixed.getState()).toMatchObject({ kind: 'failed', reason: 'blocked' });
+    expect(mixed.getState()).toMatchObject({ kind: 'failed', reason: 'blocked', weekStartsOn: '2026-11-09' });
   });
 
   it('keeps each failed week\'s reason across requests, so a later tooLong week never hides an older retry', async () => {
@@ -135,7 +135,35 @@ describe('createExtractionRunner (goodparts-vj8u)', () => {
     const next = await store.upsertWeek('2026-11-09');
     await store.addNote(next.id, '2026-11-10', 'Rhea at dinner.');
     await runner.request();
-    expect(runner.getState()).toMatchObject({ kind: 'failed', reason: 'blocked' });
+    expect(runner.getState()).toMatchObject({ kind: 'failed', reason: 'blocked', weekStartsOn: '2026-11-02' });
+  });
+
+  it('names the failed week: an older tooLong week stays named after the next week extracts (goodparts-54ld)', async () => {
+    const { store } = await setup();
+    const tooLongNow = { on: true };
+    const runner = createExtractionRunner({
+      store: sharedStore(async () => store, async () => {}),
+      respond: okRespond(() => (tooLongNow.on ? new ContextSizeExceededError('too big') : null)),
+      availability: available,
+      nicknameExamples: () => [],
+      reportError: vi.fn(),
+    });
+    await runner.request();
+    expect(runner.getState()).toMatchObject({ kind: 'failed', reason: 'tooLong', weekStartsOn: '2026-11-02' });
+    tooLongNow.on = false;
+    const next = await store.upsertWeek('2026-11-09');
+    await store.addNote(next.id, '2026-11-10', 'Theo again.');
+    await runner.request();
+    expect((await store.listWeeks()).find((w) => w.id === next.id)?.status).toBe('extracted');
+    expect(runner.getState()).toMatchObject({ kind: 'failed', reason: 'tooLong', weekStartsOn: '2026-11-02' });
+  });
+
+  it('names the newest week when several failed for the shown reason (goodparts-54ld)', async () => {
+    const { store, runner } = await setup({ respond: okRespond(() => new RateLimitedError('slow', null)) });
+    const next = await store.upsertWeek('2026-11-09');
+    await store.addNote(next.id, '2026-11-10', 'Rhea at dinner.');
+    await runner.request();
+    expect(runner.getState()).toMatchObject({ kind: 'failed', reason: 'model', weekStartsOn: '2026-11-09' });
   });
 
   it('keeps a lone tooLong week tooLong on a request that changes nothing', async () => {
@@ -164,7 +192,7 @@ describe('createExtractionRunner (goodparts-vj8u)', () => {
     const later = await store.upsertWeek('2026-11-09');
     await store.addNote(later.id, '2026-11-10', 'Rhea texted.');
     await runner.request();
-    expect(runner.getState()).toEqual({ kind: 'failed', reason: 'error', extractedRuns: 2 });
+    expect(runner.getState()).toEqual({ kind: 'failed', reason: 'error', weekStartsOn: null, extractedRuns: 2 });
     expect(await store.episodeForWeek(week.id)).toBeNull();
   });
 
