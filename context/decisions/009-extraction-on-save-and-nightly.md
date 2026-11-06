@@ -1,0 +1,44 @@
+# 009 — Extraction on save, on open and nightly
+
+**Status: Accepted 2026-11-05** (goodparts-vj8u)
+
+## Context
+Notes (goodparts-4h8f) reopen their week whenever one is added, edited or deleted, and the episode
+(decision 005) reads extracted weeks only. Nothing ran `extractWeek` on saved notes, and the
+nightly BGProcessingTask (decision 002) had no handler.
+
+## Decision
+- One runner (`src/extract/extraction-runner.ts`, the app's in `app-extraction.ts`) extracts every
+  pending week, oldest first. A note save, the app shell opening, each return to the foreground
+  and the nightly task all ask it. One run at a time: a request made while one runs makes it run
+  once more, so a note saved mid-run is read.
+- A week re-extracts from all its notes (`weekNotesText(notesForWeek)`), and its mentions are
+  replaced, not added to. People found in an earlier run are linked by the roster as it stands.
+- Store migration 4 adds `weeks.revision`, bumped by each note trigger. A week is marked
+  extracted only at the revision its notes were read at, so a save during a run keeps it pending
+  and it is read again (three tries, then the next run). The writes are not one transaction; the
+  week stays pending until the last, conditional mark, so an interrupted run is redone.
+- A week with no notes (a new week just opened, or its last note deleted) loses its mentions and
+  stays pending, with no model call. Marked extracted, it would become the latest week and hide
+  the last real episode.
+- Extraction runs on the on-device model only, and not at all while it is unavailable: the notes
+  wait, pending, behind the Episode tab's fallback (decision 008).
+- A guardrail violation or refusal (`ContentBlockedError`) marks the week failed and shows
+  "blocked"; any other model error shows "model"; anything else is reported to Sentry (stage
+  `extraction`) and shows "error". All three keep the notes and offer "Try again", which retries
+  failed weeks. Editing a failed week's notes reopens it. The nightly run retries failed weeks too.
+- "Delete everything" may close the connection under a run. An error after a wipe has begun stops
+  the run quietly; the next request opens the fresh store.
+- The nightly handler is `runNow(signal)`: the task's expiry stops the run between weeks, and the
+  run reports `completed`, or `failed` with the reason as its detail. The native side completes a
+  run after 300 s without firing that signal, so the handler also stops itself at 290 s. The app asks iOS for the
+  next run at each launch; a refused request is reported, never thrown.
+- The Episode tab rewrites its episode after a run extracted something, but only once the tab is
+  on screen and not already writing, so a burst of saves costs one rewrite, not one per save.
+
+## Consequences
+- JavaScript only, through the existing module and config plugin: the fingerprint does not move
+  (a0faff22, 98 sources).
+- The status line's strings are plain placeholders in `src/extract/copy.ts`; goodparts-9yfm
+  restyles them.
+- A person whose only mentions were edited away stays on the roster (goodparts-bwqj).

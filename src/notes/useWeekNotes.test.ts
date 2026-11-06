@@ -268,6 +268,27 @@ describe('useWeekNotes (goodparts-4h8f)', () => {
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
   });
 
+  it('asks for extraction after each saved change, and not after a refused one (goodparts-vj8u)', async () => {
+    const store = await freshStore();
+    const onSaved = vi.fn();
+    const hook = renderHook(() => useWeekNotes({ openStore: async () => store, today: () => '2026-11-05', onSaved }));
+    await waitFor(() => expect(hook.result.current.state.status).toBe('ready'));
+    await act(async () => {
+      await hook.result.current.add('Gym with Spotter.');
+    });
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      expect(await hook.result.current.add('   ')).not.toBeNull();
+    });
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    const [note] = await store.notesForWeek('week-2026-11-02');
+    await act(async () => {
+      await hook.result.current.update(note.id, 'Gym with Spotter, again.');
+      await hook.result.current.remove(note.id);
+    });
+    expect(onSaved).toHaveBeenCalledTimes(3);
+  });
+
   it('refuses a write before the week has loaded', async () => {
     const { result } = renderHook(() => useWeekNotes({ openStore: () => new Promise<RosterStore>(() => {}), today: () => '2026-11-05' }));
     let outcome: string | null = null;

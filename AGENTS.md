@@ -75,6 +75,10 @@ week. `src/store/` is the SQLite store (roster, aliases, weeks, mentions) behind
 `wipeLocalStore()` is the delete-account hook. Nothing in either folder may import a network or
 analytics client (`no-network.test.ts`). `extract-week.fixture.test.ts` replays recorded on-device
 outputs for five synthetic weeks; decision 004 records what was measured and what is stubbed.
+`extraction-runner.ts` (goodparts-vj8u, decision 009) runs it over every pending week on each note
+save, app open, return to the foreground and nightly task, single-flight on the shared store;
+`weeks.revision` (migration 4) keeps a week saved mid-run pending. Its status line copy is in
+`src/extract/copy.ts`.
 
 ## The weekly episode (goodparts-0pp)
 `src/episode/` writes the latest extracted week's episode from the structured roster only
@@ -119,7 +123,6 @@ included.
 - The Roster screen (goodparts-xc4g); its tab shows `PlaceholderScreen` until then. Settings has
   only the sample week and "Delete everything" (goodparts-fzhh, decision 008) until
   goodparts-5uod. Notes covers the current week only; there is no list of past weeks yet.
-- The nightly wiring that calls `extractWeek` on saved notes (goodparts-vj8u).
 - The recorded episode fixture.
 - The privacy page `PAYWALL_LINKS.privacy` points at; the store build waits for it (and Nick's text).
 - Sentry source map upload: `SENTRY_DISABLE_AUTO_UPLOAD` is on in every profile.

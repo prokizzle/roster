@@ -2,12 +2,16 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { scheduleNightlyTask, subscribeNightlyTask } from './modules/foundation-models/src';
 import { Root, type RootDeps, type ShellActions } from './src/app/Root';
+import { appExtraction } from './src/extract/app-extraction';
+import { ExtractionOnOpen } from './src/extract/ExtractionOnOpen';
+import { startNightlyExtraction } from './src/extract/nightly-extraction';
 import { AppShell, type TabScreens } from './src/navigation/AppShell';
 import { colors } from './src/navigation/colors';
 import { PlaceholderScreen } from './src/navigation/PlaceholderScreen';
 import { NotesScreen } from './src/notes/NotesScreen';
-import { initSentry } from './src/observability/sentry';
+import { initSentry, reportError } from './src/observability/sentry';
 import { onDeviceProbe, openSystemSettings } from './src/onboarding';
 import { prefsStorage } from './src/onboarding/prefs-storage';
 import { EpisodeGate } from './src/paywall/EpisodeGate';
@@ -23,6 +27,13 @@ initSentry();
 // RevenueCat's anonymous id for this install is the app user id. Without EXPO_PUBLIC_RC_IOS_KEY
 // this is false and the episode stays locked.
 const purchasesConfigured = configurePurchases();
+
+// Extraction (goodparts-vj8u): the nightly BGProcessingTask runs the same path a note save does.
+startNightlyExtraction(appExtraction, {
+  subscribe: subscribeNightlyTask,
+  schedule: () => scheduleNightlyTask(),
+  reportError: (error) => reportError(error, 'nightly'),
+});
 
 const deps: RootDeps = { prefs: prefsStorage(), probe: onDeviceProbe, store: appStore, openSettings: openSystemSettings };
 
@@ -42,7 +53,12 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={styles.root}>
         <StatusBar style="dark" />
-        <Root deps={deps} renderShell={(actions) => <AppShell screens={screensFor(actions)} />} />
+        <Root deps={deps} renderShell={(actions) => (
+            <>
+              <ExtractionOnOpen runner={appExtraction} />
+              <AppShell screens={screensFor(actions)} />
+            </>
+          )} />
       </SafeAreaView>
     </SafeAreaProvider>
   );

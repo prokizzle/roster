@@ -15,6 +15,8 @@ export interface UseWeekNotesOptions {
   today(): string;
   /** Called with a caught error; never with note text. */
   onError?(error: unknown): void;
+  /** Called after a note is added, changed or deleted: the week needs extracting again (goodparts-vj8u). */
+  onSaved?(): void;
 }
 
 /** What an add, edit or delete returns: null on success, else a message to show. */
@@ -30,11 +32,11 @@ export const WEEK_CHECK_MS = 60_000;
  * always shows what the store holds. A write that fails keeps the list as it was and returns a
  * message; the draft stays with the caller.
  */
-export function useWeekNotes({ openStore, today, onError }: UseWeekNotesOptions) {
+export function useWeekNotes({ openStore, today, onError, onSaved }: UseWeekNotesOptions) {
   const [state, setState] = useState<WeekNotesState>({ status: 'loading' });
   const live = useRef(true);
-  const deps = useRef({ openStore, today, onError });
-  deps.current = { openStore, today, onError };
+  const deps = useRef({ openStore, today, onError, onSaved });
+  deps.current = { openStore, today, onError, onSaved };
 
   // The rollover timer, the foreground check and a save can each start a load, and they can finish
   // out of order. Only the newest load may set state. A reload that fails keeps the list already
@@ -106,6 +108,7 @@ export function useWeekNotes({ openStore, today, onError }: UseWeekNotesOptions)
         deps.current.onError?.(error);
         return SAVE_FAILED;
       }
+      deps.current.onSaved?.();
       await load();
       return null;
     },

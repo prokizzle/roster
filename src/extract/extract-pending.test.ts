@@ -1,0 +1,175 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { ContentBlockedError, RateLimitedError } from '../../modules/foundation-models/src/errors';
+import type { RespondRequest, RespondResult } from '../../modules/foundation-models/src/types';
+import { openRosterStore, type RosterStore } from '../store/roster-store';
+import { nodeSqliteDriver } from '../store/test/node-sqlite-driver';
+import { latestWeekStartsOn } from '../episode/useWeeklyEpisode';
+import { extractPendingWeeks } from './extract-pending';
+import type { Respond } from './extract-week';
+import { DETECTION_SCHEMA, ENRICHMENT_SCHEMA, RESOLUTION_SCHEMA } from './schema';
+
+let seq = 0;
+const freshStore = () => openRosterStore(nodeSqliteDriver(), { newId: () => `id-${++seq}` });
+
+const person = (name: string, context = `about ${name}`) => ({
+  name, kind: 'person', kindConfidence: 0.8, relationship: '', relationshipConfidence: 0, valence: 0.3, context, triggeredParts: [],
+});
+
+/** Detects the capitalised names in the prompt it is given; enriches each with one nickname. */
+function namesRespond(opts: { throwOn?: (prompt: string) => Error | null; onCall?: (req: RespondRequest) => Promise<void> | void } = {}) {
+  const calls: RespondRequest[] = [];
+  const respond: Respond = async <T>(req: RespondRequest): Promise<RespondResult<T>> => {
+    calls.push(req);
+    await opts.onCall?.(req);
+    const err = opts.throwOn?.(req.prompt);
+    if (err) throw err;
+    const names = [...new Set(req.prompt.match(/\b(Rhea|Theo|Devon|Marcus)\b/g) ?? [])];
+    let json: unknown;
+    if (req.schema === DETECTION_SCHEMA) json = { persons: names.map((n) => person(n)) };
+    else if (req.schema === ENRICHMENT_SCHEMA)
+      json = { people: names.map((n) => ({ label: n, rosterKind: 'roster', firstName: n, nicknames: [`${n} Nickname`, `The ${n}`], traits: ['calm'] })) };
+    else if (req.schema === RESOLUTION_SCHEMA) json = { knownAs: 'Nobody' };
+    return { content: JSON.stringify(json), json: json as T, inputTokens: 1, outputTokens: 1, seconds: 0 };
+  };
+  return { respond, calls };
+}
+
+async function weekWithNotes(store: RosterStore, startsOn: string, ...texts: string[]) {
+  const week = await store.upsertWeek(startsOn);
+  for (const t of texts) await store.addNote(week.id, startsOn, t);
+  return week;
+}
+
+const statusOf = async (store: RosterStore, startsOn: string) => (await store.listWeeks()).find((w) => w.startsOn === startsOn)?.status;
+
+describe('extractPendingWeeks (goodparts-vj8u)', () => {
+  it('extracts a pending week from its notes and links new people to new roster rows', async () => {
+    const store = await freshStore();
+    const week = await weekWithNotes(store, '2026-11-02', 'Gym with Theo.', 'Rhea texted.');
+    const { respond } = namesRespond();
+    const out = await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    expect(out).toMatchObject({ extracted: ['2026-11-02'], failed: [], stopped: false });
+    expect(await statusOf(store, '2026-11-02')).toBe('extracted');
+    const people = await store.listPeople();
+    expect(people.map((p) => p.nickname).sort()).toEqual(['Rhea Nickname', 'Theo Nickname']);
+    const mentions = await store.mentionsForWeek(week.id);
+    expect(mentions.every((m) => m.link.kind === 'linked' && people.some((p) => p.id === m.personId))).toBe(true);
+  });
+
+  it('re-extracts a reopened week, replacing its mentions and reusing the people it made', async () => {
+    const store = await freshStore();
+    const week = await weekWithNotes(store, '2026-11-02', 'Gym with Theo.');
+    const { respond } = namesRespond();
+    await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    await store.addNote(week.id, '2026-11-03', 'Theo again, and Devon.');
+    expect(await statusOf(store, '2026-11-02')).toBe('pending');
+    await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    expect(await statusOf(store, '2026-11-02')).toBe('extracted');
+    expect((await store.listPeople()).map((p) => p.knownAs).sort()).toEqual(['Devon', 'Theo']);
+    expect((await store.mentionsForWeek(week.id)).map((m) => m.label).sort()).toEqual(['Devon', 'Theo']);
+  });
+
+  it('leaves extracted weeks alone and handles every pending one, oldest first', async () => {
+    const store = await freshStore();
+    await weekWithNotes(store, '2026-11-02', 'Rhea.');
+    await weekWithNotes(store, '2026-10-26', 'Theo.');
+    const { respond, calls } = namesRespond();
+    const first = await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    expect(first.extracted).toEqual(['2026-10-26', '2026-11-02']);
+    const before = calls.length;
+    const again = await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    expect(again.extracted).toEqual([]);
+    expect(calls.length).toBe(before);
+  });
+
+  it('clears a week whose notes are all deleted and leaves it pending, without calling the model', async () => {
+    const store = await freshStore();
+    const week = await weekWithNotes(store, '2026-11-02', 'Theo.');
+    const { respond, calls } = namesRespond();
+    await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    const [note] = await store.notesForWeek(week.id);
+    await store.removeNote(note.id);
+    const before = calls.length;
+    const out = await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    expect(calls.length).toBe(before);
+    expect(out.empty).toEqual(['2026-11-02']);
+    expect(await statusOf(store, '2026-11-02')).toBe('pending');
+    expect(await store.mentionsForWeek(week.id)).toEqual([]);
+  });
+
+  it('keeps last week the latest extracted one when a new, empty week opens (rollover)', async () => {
+    const store = await freshStore();
+    await weekWithNotes(store, '2026-11-02', 'Theo.');
+    const { respond } = namesRespond();
+    await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    await store.upsertWeek('2026-11-09');
+    await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    expect(await latestWeekStartsOn(store)).toBe('2026-11-02');
+    expect(await statusOf(store, '2026-11-09')).toBe('pending');
+  });
+
+  it('never marks a week extracted from notes that changed while it ran; it reads them again', async () => {
+    const store = await freshStore();
+    const week = await weekWithNotes(store, '2026-11-02', 'Gym with Theo.');
+    let edited = false;
+    const { respond } = namesRespond({
+      onCall: async (req) => {
+        if (!edited && req.schema === DETECTION_SCHEMA) {
+          edited = true;
+          await store.addNote(week.id, '2026-11-04', 'And Rhea.');
+        }
+      },
+    });
+    const out = await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    expect(out.extracted).toEqual(['2026-11-02']);
+    expect((await store.mentionsForWeek(week.id)).map((m) => m.label).sort()).toEqual(['Rhea', 'Theo']);
+  });
+
+  it('reports a guardrail refusal as blocked and a model error as model, marks the week failed, and keeps going', async () => {
+    const store = await freshStore();
+    await weekWithNotes(store, '2026-10-26', 'Marcus.');
+    await weekWithNotes(store, '2026-11-02', 'Theo.');
+    await weekWithNotes(store, '2026-11-09', 'Devon.');
+    const { respond } = namesRespond({
+      throwOn: (p) => (p.includes('Marcus') ? new ContentBlockedError('guardrailViolation', 'blocked') : p.includes('Devon') ? new RateLimitedError('slow down', null) : null),
+    });
+    const out = await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    expect(out.extracted).toEqual(['2026-11-02']);
+    expect(out.failed).toEqual([
+      { weekStartsOn: '2026-10-26', reason: 'blocked' },
+      { weekStartsOn: '2026-11-09', reason: 'model' },
+    ]);
+    expect(await statusOf(store, '2026-10-26')).toBe('failed');
+  });
+
+  it('retries failed weeks only when asked', async () => {
+    const store = await freshStore();
+    await weekWithNotes(store, '2026-11-02', 'Theo.');
+    let fail = true;
+    const { respond } = namesRespond({ throwOn: () => (fail ? new RateLimitedError('slow', null) : null) });
+    await extractPendingWeeks(store, { respond, nicknameExamples: [] });
+    fail = false;
+    expect((await extractPendingWeeks(store, { respond, nicknameExamples: [] })).extracted).toEqual([]);
+    expect((await extractPendingWeeks(store, { respond, nicknameExamples: [], includeFailed: true })).extracted).toEqual(['2026-11-02']);
+  });
+
+  it('stops between weeks when aborted, leaving the rest pending', async () => {
+    const store = await freshStore();
+    await weekWithNotes(store, '2026-10-26', 'Theo.');
+    await weekWithNotes(store, '2026-11-02', 'Rhea.');
+    const controller = new AbortController();
+    const { respond } = namesRespond({ onCall: (req) => (req.schema === ENRICHMENT_SCHEMA ? controller.abort() : undefined) });
+    const out = await extractPendingWeeks(store, { respond, nicknameExamples: [], signal: controller.signal });
+    expect(out.stopped).toBe(true);
+    expect(await statusOf(store, '2026-11-02')).toBe('pending');
+  });
+
+  it('lets an unexpected error through, so a bug is not reported as a model failure', async () => {
+    const store = await freshStore();
+    await weekWithNotes(store, '2026-11-02', 'Theo.');
+    const { respond } = namesRespond({ throwOn: () => new TypeError('bug') });
+    await expect(extractPendingWeeks(store, { respond, nicknameExamples: [] })).rejects.toThrow('bug');
+    expect(await statusOf(store, '2026-11-02')).toBe('pending');
+  });
+});

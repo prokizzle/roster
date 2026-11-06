@@ -6,7 +6,7 @@ import type { SqlDriver } from './driver';
  * `PRAGMA user_version`; a new version appends a step, never edits an old one. Nothing here is
  * synced anywhere: the wiki locks first names and notes to the phone.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const MIGRATIONS: readonly string[] = [
   `
@@ -78,6 +78,23 @@ export const MIGRATIONS: readonly string[] = [
   END;
   CREATE TRIGGER notes_reopen_on_delete AFTER DELETE ON notes BEGIN
     UPDATE weeks SET status = 'pending', extracted_at = NULL WHERE id = OLD.week_id;
+  END;
+  `,
+  // goodparts-vj8u: a week's revision, bumped by every note change, so extraction marks a week
+  // extracted only when the notes it read are still the notes (a save mid-run keeps it pending).
+  `
+  ALTER TABLE weeks ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
+  DROP TRIGGER notes_reopen_on_insert;
+  DROP TRIGGER notes_reopen_on_update;
+  DROP TRIGGER notes_reopen_on_delete;
+  CREATE TRIGGER notes_reopen_on_insert AFTER INSERT ON notes BEGIN
+    UPDATE weeks SET status = 'pending', extracted_at = NULL, revision = revision + 1 WHERE id = NEW.week_id;
+  END;
+  CREATE TRIGGER notes_reopen_on_update AFTER UPDATE OF text ON notes BEGIN
+    UPDATE weeks SET status = 'pending', extracted_at = NULL, revision = revision + 1 WHERE id = NEW.week_id;
+  END;
+  CREATE TRIGGER notes_reopen_on_delete AFTER DELETE ON notes BEGIN
+    UPDATE weeks SET status = 'pending', extracted_at = NULL, revision = revision + 1 WHERE id = OLD.week_id;
   END;
   `,
 ];

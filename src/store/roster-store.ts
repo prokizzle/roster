@@ -4,6 +4,7 @@ import type { SqlDriver } from './driver';
 import { episodeQueries } from './episodes';
 import { migrate } from './migrations';
 import { type Note, noteQueries } from './notes';
+import { mentionWrites, revisionQueries } from './week-writes';
 
 /** A roster person as stored: link.ts's view plus their traits. */
 export interface StoredPerson extends RosterPerson {
@@ -70,6 +71,15 @@ export interface RosterStore {
   markWeek(weekId: string, status: WeekStatus): Promise<void>;
   listWeeks(): Promise<Week[]>;
   addMentions(weekId: string, mentions: readonly NewMention[]): Promise<void>;
+  /** Deletes the week's mentions, then adds these: a re-extraction replaces, never adds to, the last one. */
+  replaceMentions(weekId: string, mentions: readonly NewMention[]): Promise<void>;
+  /** Bumped by every note change in the week (goodparts-vj8u). */
+  weekRevision(weekId: string): Promise<number>;
+  /**
+   * Sets the week's status only if no note changed since `revision` was read; true when the week
+   * now has that status at that revision. A note saved mid-extraction keeps the week pending.
+   */
+  markWeekIfUnchanged(weekId: string, revision: number, status: WeekStatus): Promise<boolean>;
   mentionsForWeek(weekId: string): Promise<Mention[]>;
   mentionCounts(): Promise<MentionCount[]>;
   /** Writes or replaces the week's episode. */
@@ -163,6 +173,7 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
     await driver.run('INSERT OR IGNORE INTO aliases (person_id, alias) VALUES (?, ?)', [personId, alias]);
   };
 
+
   return {
     listPeople,
     async addPerson(person) {
@@ -204,17 +215,6 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
       const rows = await driver.all<WeekRow>('SELECT id, starts_on, status, extracted_at FROM weeks ORDER BY starts_on');
       return rows.map((w) => ({ id: w.id, startsOn: w.starts_on, status: w.status, extractedAt: w.extracted_at }));
     },
-    async addMentions(weekId, mentions) {
-      const stamp = now();
-      for (const m of mentions) {
-        const personId = m.link.kind === 'linked' ? m.link.personId : null;
-        const candidates = m.link.kind === 'ambiguous' ? m.link.candidateIds : [];
-        await driver.run(
-          'INSERT INTO mentions (id, week_id, person_id, label, relationship, context, valence, link_state, candidate_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [newId(), weekId, personId, m.label, m.relationship, m.context, m.valence, m.link.kind, JSON.stringify(candidates), stamp],
-        );
-      }
-    },
     async mentionsForWeek(weekId) {
       const rows = await driver.all<MentionRow>(
         'SELECT id, week_id, person_id, label, relationship, context, valence, link_state, candidate_ids FROM mentions WHERE week_id = ? ORDER BY rowid',
@@ -238,6 +238,8 @@ export async function openRosterStore(driver: SqlDriver, options: StoreOptions =
     },
     ...episodeQueries(driver, now),
     ...noteQueries(driver, now, newId),
+    ...revisionQueries(driver, now),
+    ...mentionWrites(driver, now, newId),
     async wipe() {
       await driver.exec('DELETE FROM notes; DELETE FROM episodes; DELETE FROM mentions; DELETE FROM aliases; DELETE FROM weeks; DELETE FROM people;');
     },

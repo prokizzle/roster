@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors } from '../navigation/colors';
 import { NOTE_MAX_CHARS, NOTE_MISSING_MESSAGE, type Note } from '../store/notes';
@@ -9,6 +9,8 @@ export interface NotesViewProps {
   state: WeekNotesState;
   /** Height above this view that the keyboard does not cover, e.g. the safe-area top inset. */
   keyboardOffset?: number;
+  /** A line under the week, such as the extraction status (goodparts-vj8u); inside the scroll, so the keyboard offset holds. */
+  status?: ReactNode;
   onAdd(text: string): Promise<NoteActionResult>;
   onUpdate(noteId: string, text: string): Promise<NoteActionResult>;
   onRemove(noteId: string): Promise<NoteActionResult>;
@@ -66,7 +68,7 @@ function NoteRow({ note, confirming, busy, onEdit, onAskDelete, onConfirmDelete,
  * delete is in flight the box and every row action are locked, so the draft that clears on success
  * is the one that was saved.
  */
-export function NotesView({ state, keyboardOffset = 0, onAdd, onUpdate, onRemove, onRetry }: NotesViewProps) {
+export function NotesView({ state, keyboardOffset = 0, status, onAdd, onUpdate, onRemove, onRetry }: NotesViewProps) {
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<Note | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -134,6 +136,7 @@ export function NotesView({ state, keyboardOffset = 0, onAdd, onUpdate, onRemove
           This week
         </Text>
         <Text style={styles.week}>{weekLabel(state.weekStartsOn)}</Text>
+        {status}
         {state.notes.length === 0 ? <Text style={styles.muted}>No notes yet this week.</Text> : null}
         {state.notes.map((note) => (
           <NoteRow

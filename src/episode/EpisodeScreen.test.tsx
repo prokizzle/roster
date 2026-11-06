@@ -8,6 +8,10 @@ vi.mock('../store/app-store', () => ({
 }));
 vi.mock('../../modules/foundation-models/src', () => ({ availability: vi.fn(), quotaUsage: vi.fn(), respond: vi.fn() }));
 vi.mock('../seed', () => ({ loadSeedPack: vi.fn() }));
+vi.mock('../extract/app-extraction', () => {
+  const idle = { kind: 'idle', extractedRuns: 0 };
+  return { appExtraction: { subscribe: () => () => undefined, getState: () => idle } };
+});
 
 const { EpisodeScreen, EpisodeUnavailable } = await import('./EpisodeScreen');
 

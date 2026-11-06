@@ -2,6 +2,8 @@ import { useCallback } from 'react';
 import { Share } from 'react-native';
 import { availability, quotaUsage, respond } from '../../modules/foundation-models/src';
 import { isSampleWeekEnabled } from '../config/sample-week';
+import { appExtraction } from '../extract/app-extraction';
+import { useExtractionState } from '../extract/useExtraction';
 import { useActiveTab } from '../navigation/AppShell';
 import { useWeekNoteCount } from '../notes/useWeekNoteCount';
 import { ModelUnavailableView } from '../onboarding/ModelUnavailableView';
@@ -9,6 +11,7 @@ import { loadSeedPack } from '../seed';
 import { openAppStore } from '../store/app-store';
 import { EpisodeView } from './EpisodeView';
 import { localIsoDate, seedSampleWeek } from './sample-week';
+import { useRefreshAfterExtraction } from './useRefreshAfterExtraction';
 import { useWeeklyEpisode, type WeeklyEpisodeRunner } from './useWeeklyEpisode';
 import { weeklyEpisode } from './weekly-episode';
 
@@ -53,6 +56,8 @@ export function EpisodeUnavailable({ onOpenSample, onOpenSettings }: EpisodeUnav
 /** Container: the latest week's episode, written on open when the nightly job has not. */
 function WeeklyEpisodeContainer() {
   const { state, retry, writeSample } = useWeeklyEpisode({ openStore, run, seedSample: sampleWeek ? (store) => seedSampleWeek(store) : undefined });
+  const tab = useActiveTab();
+  useRefreshAfterExtraction(useExtractionState(appExtraction).extractedRuns, tab === null || tab === 'episode', state.status === 'working', retry);
   const share = useCallback((text: string) => {
     Share.share({ message: text }).catch(() => undefined);
   }, []);
