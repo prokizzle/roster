@@ -20,7 +20,9 @@
 //      package.json back as it was: prebuild rewrites the `ios` and `android` scripts to `expo run:*`,
 //      and package.json `scripts` is a fingerprint input, so that edit must never be committed.
 //      It also writes ios/.xcode.env.local with this node's path, as `expo run:ios` would, so Xcode's
-//      bundle phase finds a node that lives under mise rather than on the login PATH.
+//      bundle phase finds a node that lives under mise rather than on the login PATH, and with
+//      EXTRA_PACKAGER_ARGS capping Metro's workers, so the phase's cold bundle survives a Mac that
+//      is already swapping.
 //   3. Checks the generated project: the sideload bundle id, no entitlement claimed at all (a
 //      Personal Team profile carries neither Private Cloud Compute nor Data Protection; Xcode
 //      refused the latter on 2026-11-06), the Info.plist flag off, the nightly task permitted,
@@ -78,9 +80,23 @@ export function assessPrebuild({ pbxproj, entitlements, infoPlist, expoPlist }) 
   return problems;
 }
 
-/** ios/.xcode.env.local: the node Xcode's bundle phase runs, which the login PATH may not have. */
+// Xcode's bundle phase runs `expo export:embed --reset-cache`, so Metro cold-starts with one
+// transform worker per core (10 on Nick's Mac). On 2026-11-06, with the machine's swap exhausted,
+// the kernel killed that bundler ("Killed: 9" in the activity log; Xcode's summary only said
+// PhaseScriptExecution failed). react-native-xcode.sh appends EXTRA_PACKAGER_ARGS to the
+// export:embed call, so the cap rides in the same file as the node path.
+const METRO_MAX_WORKERS = 2;
+
+/** ios/.xcode.env.local: the node Xcode's bundle phase runs, and a cap on Metro's workers. */
 export function xcodeEnvLocal(nodePath) {
-  return `# Written by scripts/sideload-prebuild.mjs: the node that ran it, for Xcode's bundle phase.\nexport NODE_BINARY=${JSON.stringify(nodePath)}\n`;
+  return [
+    '# Written by scripts/sideload-prebuild.mjs: the node that ran it, for Xcode\'s bundle phase.',
+    `export NODE_BINARY=${JSON.stringify(nodePath)}`,
+    `# Caps Metro at ${METRO_MAX_WORKERS} workers in the bundle phase (goodparts-oak6): on 2026-11-06 the kernel killed the`,
+    '# bundler ("Killed: 9") with swap exhausted; a 10-core Mac otherwise forks 10 transform workers.',
+    `export EXTRA_PACKAGER_ARGS="--max-workers ${METRO_MAX_WORKERS}"`,
+    '',
+  ].join('\n');
 }
 
 /** The entitlement keys a generated entitlements plist claims, for the report. */

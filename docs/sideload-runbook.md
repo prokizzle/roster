@@ -54,12 +54,22 @@ node scripts/sideload-prebuild.mjs
 The script writes `.env.local` (gitignored) with `ROSTER_VARIANT=sideload` and
 `EXPO_PUBLIC_ROSTER_FREE_EPISODES=1`, runs `expo prebuild --platform ios --clean` and
 `pod install`, restores `package.json` (prebuild rewrites two scripts, and `scripts` is a
-fingerprint input), writes `ios/.xcode.env.local` with the node it ran, then checks the result: the
+fingerprint input), writes `ios/.xcode.env.local` with the node it ran and
+`EXTRA_PACKAGER_ARGS="--max-workers 2"` (see below), then checks the result: the
 sideload bundle id, no team, no entitlement claimed at all (the Personal Team profile carries
 neither PCC nor Data Protection), the nightly task permitted, EAS Update off, no Sentry phase. It
 ends with the entitlements the build claims, which is an empty list. The first run (2026-11-06)
 still listed `com.apple.developer.default-data-protection`, and Xcode refused to sign it; the
 sideload variant has dropped it since (goodparts-oak6).
+
+If Xcode's build fails in "Bundle React Native code and images" with only `Command
+PhaseScriptExecution failed with a nonzero exit code`, read the phase's full output (Report
+navigator, expand the step). On 2026-11-06 the hidden line was `react-native-xcode.sh: line 164:
+<pid> Killed: 9 ... export:embed ...`: the kernel killed Metro for memory. The phase runs
+`export:embed --reset-cache`, a cold start with one transform worker per core, and the Mac's swap
+was full. The prebuild's `--max-workers 2` in `ios/.xcode.env.local` keeps that cold start small;
+the rest is the machine. Quit the simulator and idle apps before ⌘R when `vm.swapusage` shows
+swap near its total.
 
 Add `EXPO_PUBLIC_ROSTER_SAMPLE_WEEK=1` to `.env.local` before building when the sample week and the
 voice eval panel are wanted on the phone.

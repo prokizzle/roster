@@ -57,4 +57,10 @@ describe('xcodeEnvLocal', () => {
   it('exports the node path, quoted', () => {
     expect(xcodeEnvLocal('/Users/x/.local/share/mise/installs/node/22.22.2/bin/node')).toContain('export NODE_BINARY="/Users/x/.local/share/mise/installs/node/22.22.2/bin/node"\n');
   });
+
+  it('caps Metro at two workers in the bundle phase, so a cold --reset-cache bundle survives a swapped Mac (goodparts-oak6)', () => {
+    const env = xcodeEnvLocal('/usr/local/bin/node');
+    expect(env).toContain('export EXTRA_PACKAGER_ARGS="--max-workers 2"\n');
+    expect(env.indexOf('NODE_BINARY')).toBeLessThan(env.indexOf('EXTRA_PACKAGER_ARGS'));
+  });
 });
