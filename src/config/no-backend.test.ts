@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// vitest runs from apps/roster.
+// vitest runs from the repo root.
 const read = (rel: string) => JSON.parse(readFileSync(join(process.cwd(), rel), 'utf8'));
 
 function sourceFiles(dir: string): string[] {

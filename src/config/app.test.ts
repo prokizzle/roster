@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APP_SLUG, BUNDLE_IDENTIFIER, IOS_DEPLOYMENT_TARGET } from './app';
 
-// vitest runs from apps/roster; import.meta.url is not a file: URL under jsdom.
+// vitest runs from the repo root; import.meta.url is not a file: URL under jsdom.
 const appJson = JSON.parse(readFileSync(resolve(process.cwd(), 'app.json'), 'utf8')).expo;
 
 describe('app identity', () => {

@@ -28,7 +28,7 @@
 //      refused the latter on 2026-11-06), the Info.plist flag off, the nightly task permitted,
 //      EAS Update off.
 //
-// usage (from apps/roster, after `npm ci`):
+// usage (from the repo root, after `npm ci`):
 //   node scripts/sideload-prebuild.mjs              # regenerate ios/ and run `pod install`
 //   node scripts/sideload-prebuild.mjs --no-install # skip `pod install`; for inspecting the output only
 //
@@ -106,7 +106,7 @@ export function entitlementKeys(entitlements) {
 
 function main() {
   const { install } = parseArgs(process.argv.slice(2));
-  if (!existsSync(join(APP_DIR, 'node_modules'))) throw new Error('run `npm ci` in apps/roster first');
+  if (!existsSync(join(APP_DIR, 'node_modules'))) throw new Error('run `npm ci` at the repo root first');
   if (!existsSync(join(APP_DIR, 'app.config.js'))) throw new Error('app.config.js is missing; this script needs the sideload variant it defines');
 
   writeFileSync(ENV_LOCAL, ENV_LOCAL_TEXT);
@@ -142,7 +142,7 @@ function main() {
   console.log('see docs/sideload-runbook.md for the install and re-sign steps.');
 }
 
-// realpath both sides, as scripts/check-fingerprint.mjs does: import.meta.url is symlink-resolved and
+// realpath both sides, as scripts/shared/check-fingerprint.mjs does: import.meta.url is symlink-resolved and
 // argv[1] is not, so a run through a symlinked path would otherwise skip main() and exit 0.
 const invokedPath = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : null;
 if (invokedPath && invokedPath === realpathSync(fileURLToPath(import.meta.url))) {
