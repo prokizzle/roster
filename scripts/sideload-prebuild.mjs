@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // goodparts-oak6: generate the Xcode project for the personal sideload build (decision 012).
 //
-// The sideload is the Roster signed by Nick's free Personal Team in Xcode and installed on his
+// The sideload is the Roster signed by Nick's free Personal Team in Xcode and installed on their
 // phone: no App Store, no paid Apple Developer or Expo plan. This script prepares it; Xcode does
 // the signing and the install, and only Nick signs in there.
 //

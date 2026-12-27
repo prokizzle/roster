@@ -67,8 +67,8 @@ typed error. Production and preview bundles never set the flag and render neithe
 ## Tests
 
 ```bash
-cd apps/roster && npm test                                   # vitest: wrapper, errors, plugin
-cd apps/roster/modules/foundation-models && swift test       # Swift Testing: schema builder, error mapping, nightly task coordinator (macOS 27 host)
+npm test                                                     # vitest, from the repo root: wrapper, errors, plugin
+cd modules/foundation-models && swift test                   # Swift Testing: schema builder, error mapping, nightly task coordinator (macOS 27 host)
 ```
 
 `Package.swift` exists for `swift test` only; the pod compiles the same `ios/Core` files. Keep

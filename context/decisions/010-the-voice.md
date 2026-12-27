@@ -1,6 +1,6 @@
 # 010 — The voice: a drama-queen best friend, in every string and in the episode prompt
 
-**Status: Accepted 2026-11-06** (goodparts-9yfm; voice set by Nick on 2026-11-05, strings from his
+**Status: Accepted 2026-11-06** (goodparts-9yfm; voice set by Nick on 2026-11-05, strings from their
 design on the bead)
 
 ## Context

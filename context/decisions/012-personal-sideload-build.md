@@ -12,8 +12,8 @@ itself is a program feature. Nick's phone needs a build that none of that touche
 ## Decision
 - The Roster ships as a sideload: a local Xcode build signed by the free Personal Team of Nick's
   Apple Account, installed and re-signed over a cable. No App Store, no TestFlight, no EAS build.
-  `apps/roster/docs/sideload-runbook.md` is the procedure; Nick signs in to Xcode himself and no
-  agent touches his Apple ID.
+  `apps/roster/docs/sideload-runbook.md` is the procedure; Nick signs in to Xcode themself and no
+  agent touches their Apple ID.
 - `app.config.js` wraps `app.json` and adds one variant, `ROSTER_VARIANT=sideload`: bundle id and
   Android package `com.feelingmindful.roster.sideload`, no `appleTeamId`, `updates.enabled: false`,
   the Foundation Models plugin with `privateCloudCompute: false` (the option wins over

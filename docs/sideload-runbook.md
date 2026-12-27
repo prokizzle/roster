@@ -2,8 +2,8 @@
 
 The Roster is a personal app now: no App Store, no paid Apple Developer Program, no paid Expo
 plan. It is built in Xcode, signed with the free Personal Team of Nick's Apple Account, and
-installed on his iPhone over a cable. This page is the whole procedure. Agents prepare the
-project; only Nick signs in to Xcode, and no agent touches his Apple ID.
+installed on their iPhone over a cable. This page is the whole procedure. Agents prepare the
+project; only Nick signs in to Xcode, and no agent touches their Apple ID.
 
 ## What the build is
 
@@ -45,7 +45,6 @@ project; only Nick signs in to Xcode, and no agent touches his Apple ID.
 From a clean checkout of `main` (never the main worktree parked on another branch):
 
 ```bash
-cd apps/roster
 PATH="$(mise where node@22)/bin:$PATH"
 npm ci
 node scripts/sideload-prebuild.mjs
@@ -79,7 +78,7 @@ again only after a change to `app.json`, `app.config.js`, a config plugin, a nat
 lockfile. A change under `src/` needs no new prebuild: Xcode bundles the JavaScript on each build.
 
 While `.env.local` exists, every Expo command in that checkout builds the sideload variant; delete
-the file before measuring the store fingerprint (`node scripts/check-fingerprint.mjs roster` from
+the file before measuring the store fingerprint (`node scripts/shared/check-fingerprint.mjs roster` from
 the repo root) or running an EAS build from that checkout.
 
 ## Install (Nick only)

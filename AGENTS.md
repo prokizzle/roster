@@ -3,8 +3,8 @@
 The Roster v1 runs fully on the device, with no backend, account or sign-in (Nick, 2026-11-05;
 decision 007, superseding backend 038 for v1). Business context
 lives in the company wiki (`wiki/concepts/roster-tracker-app.md`); read it before product work.
-This folder is the app's scaffold (goodparts-20w). It has its own `package.json` and lockfile,
-no hoisting, Expo SDK 57 pins; see the monorepo root `CLAUDE.md` for why.
+The app was scaffolded in the GoodParts monorepo (goodparts-20w) and now has this repo to itself:
+its own `package.json` and lockfile, no hoisting, Expo SDK 57 pins.
 
 ## Expo HAS CHANGED
 Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before writing any
@@ -18,7 +18,7 @@ Expo-API code.
   (`src/config/free-episodes.ts`). `scripts/sideload-prebuild.mjs` prepares its Xcode project and
   `docs/sideload-runbook.md` is the install and 7-day re-sign procedure. Unset, `app.config.js`
   returns `app.json` unchanged, so the store configuration and the fingerprint do not move. Nick
-  signs in to Xcode and installs it himself; agents never touch his Apple ID. A `.env.local` in a
+  signs in to Xcode and installs it themself; agents never touch their Apple ID. A `.env.local` in a
   checkout makes every Expo command there build the sideload variant until it is deleted.
 - iOS deployment target 27.0 (`expo-build-properties`), so Foundation Models' iOS 27 APIs,
   including `PrivateCloudComputeLanguageModel`, need no availability gates.
@@ -30,9 +30,17 @@ Expo-API code.
 npm install         # Node ^22.22.2 || ^24.15.0
 npm run typecheck   # tsc --noEmit
 npm test            # vitest run
+npm run test:coverage  # vitest with coverage, as CI runs it
+npm run lint        # Biome, root biome.json (needs `npm ci` in tools/biome once)
+node --test scripts/shared/*.test.mjs              # tests for the build scripts
+node scripts/shared/check-fingerprint.mjs roster   # fingerprint floor check, both platforms
 (cd modules/foundation-models && swift test)   # Swift core tests, macOS 27 host
 npm start
 ```
+
+CI (`.github/workflows/roster.yml`) runs the fingerprint floor check, typecheck, the
+`scripts/shared` tests, lint and `test:coverage` on every PR and push to `main` except changes
+only under `context/`. It does not run the Swift tests.
 
 ## Context Mesh
 `context/intent/project-intent.md` first, then the numbered decisions in `context/decisions/`.
@@ -56,7 +64,7 @@ disclosure claim to the code. Labels a reviewer or screen reader looks for stay 
 ## Seed pack
 `src/seed/seed-pack.v1.json` is the v1 seed pack (goodparts-ahy): nickname style examples, episode
 tone notes and archetype illustration references, bundled in the app. Its content is copy Nick
-approved; change it only with his sign-off, and keep `schema.ts` (shape, forbidden terms) and
+approved; change it only with their sign-off, and keep `schema.ts` (shape, forbidden terms) and
 `real-name.ts` (real-name-shaped nicknames) green. The tone lines carry the voice and its hard
 limits (decision 010); `all-copy.test.ts` holds them to the same check as the app's strings. Serving it from the backend waits until a pack
 must change without a store build.
@@ -166,5 +174,5 @@ included.
 - The recorded episode fixture.
 - The privacy page `PAYWALL_LINKS.privacy` points at; the store build waits for it (and Nick's text).
 - Sentry source map upload: `SENTRY_DISABLE_AUTO_UPLOAD` is on in every profile.
-- Biome does not lint `modules/*/src` yet; the root `biome.json` covers `apps/roster/src` only.
+- Biome does not lint `modules/*/src` yet; the root `biome.json` covers `src` and `scripts` only.
 - The App Store Connect record and the `submit` block in `eas.json`: Nick.
