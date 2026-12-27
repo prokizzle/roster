@@ -1,48 +1,21 @@
 name: The Roster
 
-# The Roster (apps/roster, decision 038): Expo SDK 57, iOS 27 deployment target. Shaped on
-# simplerituals.yml (goodparts-024). Its install is a plain npm ci, and it lints with the root
-# Biome install (GOO-821). The working directory is the app, so a step cannot see another app's
-# tree unless it says so.
+# Install, typecheck, lint and test the Roster from the repo root.
 #
-# Path-filtered because it is not a required check. A skipped required check never reports
-# and blocks the merge; a skipped optional one costs nothing. If this is ever made required,
-# drop the filter first (see the header of ci.yml).
-#
-# The typecheck and the test run moved into the required `ci` job (goodparts-n93u), gated by
-# its detect step's `roster` output, so a red Roster blocks a merge. What stays here is what
-# needs no gate: the fingerprint floor and the Biome lint.
+# Derived from the monorepo, where the install, typecheck and coverage run sat in the required
+# `ci` job (goodparts-n93u) and this workflow kept the fingerprint floor and the Biome lint. Here
+# they are one job again. The Swift tests in modules/foundation-models need a macOS 27 host and
+# were not run in the monorepo's CI either.
 on:
   pull_request:
-    paths:
-      - "apps/roster/**"
+    paths-ignore:
       # The Context Mesh folder is documentation; nothing this workflow runs reads it.
-      - "!apps/roster/context/**"
-      # Lint reads the root Biome config and the pinned binary (GOO-821).
-      - "biome.json"
-      - "tools/biome/**"
-      # biome.json sets vcs.useIgnoreFile, so the root .gitignore decides what gets linted (GOO-886).
-      - ".gitignore"
-      # The fingerprint floor check reads its script and the floors file (goodparts-6kx).
-      - "scripts/check-fingerprint.mjs"
-      - "scripts/fingerprint-floors.json"
-      - ".github/workflows/roster.yml"
+      - "context/**"
   push:
     branches:
       - main
-    paths:
-      - "apps/roster/**"
-      # The Context Mesh folder is documentation; nothing this workflow runs reads it.
-      - "!apps/roster/context/**"
-      # Lint reads the root Biome config and the pinned binary (GOO-821).
-      - "biome.json"
-      - "tools/biome/**"
-      # biome.json sets vcs.useIgnoreFile, so the root .gitignore decides what gets linted (GOO-886).
-      - ".gitignore"
-      # The fingerprint floor check reads its script and the floors file (goodparts-6kx).
-      - "scripts/check-fingerprint.mjs"
-      - "scripts/fingerprint-floors.json"
-      - ".github/workflows/roster.yml"
+    paths-ignore:
+      - "context/**"
 
 concurrency:
   group: roster-ci-${{ github.event.pull_request.number || github.ref }}
@@ -57,9 +30,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-    defaults:
-      run:
-        working-directory: apps/roster
 
     steps:
       - name: Checkout
@@ -75,18 +45,25 @@ jobs:
         run: npm ci
 
       # goodparts-6kx: hold each platform's fingerprint to its floor in
-      # scripts/fingerprint-floors.json. This app has no fingerprint.config.cjs, so the floor is
-      # the whole check: it catches a tree that installed incompletely.
+      # scripts/shared/fingerprint-floors.json. This app has no fingerprint.config.cjs, so the floor
+      # is the whole check: it catches a tree that installed incompletely.
       - name: Fingerprint sources are complete
-        working-directory: .
-        run: node scripts/check-fingerprint.mjs roster
+        run: node scripts/shared/check-fingerprint.mjs roster
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test the build scripts
+        run: node --test scripts/shared/check-fingerprint.test.mjs scripts/shared/eas-build-local-ios.test.mjs
 
       # The binary is pinned in tools/biome, in a lockfile of its own, so a Biome bump never
-      # moves this app's fingerprint. `npm run lint` runs it from the repo root against the
-      # root biome.json.
+      # moves this app's fingerprint. `npm run lint` runs it against the root biome.json.
       - name: Install Biome
         working-directory: tools/biome
         run: npm ci
 
       - name: Lint
         run: npm run lint
+
+      - name: Test
+        run: npm run test:coverage
