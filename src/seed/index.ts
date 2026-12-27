@@ -14,14 +14,3 @@ export function loadSeedPack(): SeedPack {
   validated = rawPack as unknown as SeedPack;
   return validated;
 }
-
-/** Every human-readable string in the pack, for scanners. */
-export function seedPackStrings(pack: SeedPack): string[] {
-  return [
-    ...pack.nicknames.rules,
-    ...pack.nicknames.examples.flatMap((e) => [e.nickname, e.note]),
-    ...pack.nicknames.avoid.flatMap((a) => [a.nickname, a.reason]),
-    ...pack.episode.tone,
-    ...pack.archetypes.flatMap((a) => [a.name, a.description]),
-  ];
-}
