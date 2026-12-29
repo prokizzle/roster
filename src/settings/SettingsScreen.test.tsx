@@ -47,7 +47,7 @@ describe('SettingsScreen (goodparts-5uod)', () => {
     render(<SettingsScreen purchasesConfigured={false} onOpenSample={vi.fn()} onDeleteEverything={vi.fn()} openUrl={openUrl} />);
     fireEvent.click(screen.getByRole('button', { name: SETTINGS.privacy }));
     fireEvent.click(screen.getByRole('button', { name: SETTINGS.support }));
-    expect(openUrl.mock.calls).toEqual([['https://feelingmindful.com/apps/roster/privacy'], ['https://feelingmindful.com/apps/roster/support']]);
+    expect(openUrl.mock.calls).toEqual([['https://prokes.ch/roster/privacy'], ['https://prokes.ch/roster/support']]);
   });
 
   it('scrolls, so every row stays reachable at larger text sizes', () => {

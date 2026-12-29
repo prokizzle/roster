@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
   s.summary        = 'Apple Foundation Models (on-device and Private Cloud Compute) for The Roster'
   s.description    = 'Expo module: availability, PCC quota and a schema-guided respond() over FoundationModels.'
   s.author         = 'Nick Prokesch'
-  s.homepage       = 'https://github.com/feeling-mindful/goodparts'
+  s.homepage       = 'https://github.com/prokizzle/roster'
   s.platforms      = { :ios => '27.0' }
   s.swift_version  = '5.9'
   s.source         = { git: '' }

@@ -10,7 +10,7 @@ written. Simple Rituals and GoodParts scrub Sentry events with a denylist. A den
 field by default; here a missed field would be a note about a third party.
 
 ## Decision
-- Sentry project `roster-ios` (org `feeling-mindful`), error monitoring only. The DSN is EAS env
+- Sentry project `roster-ios`, error monitoring only. The DSN is EAS env
   `EXPO_PUBLIC_SENTRY_DSN` on the roster EAS project (development, preview, production), never
   in the repo. No DSN, no Sentry.
 - `@sentry/react-native` ~7.11.0, Simple Rituals' Expo 57 pin, in this lockfile only.
