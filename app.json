@@ -32,7 +32,7 @@
     ],
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.feelingmindful.roster",
+      "bundleIdentifier": "ch.prokes.roster",
       "appleTeamId": "ABCDE12345",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -68,7 +68,7 @@
         "backgroundColor": "#F4EFE8"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.feelingmindful.roster",
+      "package": "ch.prokes.roster",
       "blockedPermissions": [
         "com.google.android.gms.permission.AD_ID",
         "android.permission.SYSTEM_ALERT_WINDOW",

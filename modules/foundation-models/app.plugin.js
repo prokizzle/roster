@@ -1,7 +1,8 @@
 // Private Cloud Compute entitlement, behind a flag that defaults off (goodparts-8kk).
 //
 // PCC needs the managed entitlement com.apple.developer.private-cloud-compute, which Apple grants
-// per app; it was granted for com.feelingmindful.roster on 2026-11-02 and enabled on the App ID.
+// per app; it was granted to the app's earlier App ID on 2026-11-02 and must be requested again for
+// ch.prokes.roster.
 // A build that claims an entitlement its provisioning profile lacks fails to sign, so the
 // entitlement is written only when asked for: the plugin option `privateCloudCompute: true`, or
 // the environment variable ROSTER_PCC_ENTITLEMENT=1. The `testflight` and `production` EAS profiles
@@ -23,7 +24,7 @@ const PCC_ENTITLEMENT = 'com.apple.developer.private-cloud-compute';
 const INFO_PLIST_KEY = 'RosterPrivateCloudComputeEntitled';
 const ENV_FLAG = 'ROSTER_PCC_ENTITLEMENT';
 /** Mirrors `nightlyTaskIdentifier` in ios/Core/NightlyTaskLog.swift; plugin.test.ts pins them together. */
-const NIGHTLY_TASK_IDENTIFIER = 'com.feelingmindful.roster.nightly';
+const NIGHTLY_TASK_IDENTIFIER = 'ch.prokes.roster.nightly';
 
 // The local store's data-protection class (goodparts-82q; coordinator decision 2026-11-02): files are
 // encrypted at rest and unreadable before the first unlock after boot, yet readable while the

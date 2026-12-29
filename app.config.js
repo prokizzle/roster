@@ -3,7 +3,7 @@
 // config, and the Expo fingerprint computed from it, do not move.
 //
 // ROSTER_VARIANT=sideload is the personal build Nick signs in Xcode with a free Personal Team:
-//   - its own bundle id, because com.feelingmindful.roster belongs to the paid team's App ID;
+//   - its own bundle id, because ch.prokes.roster belongs to the paid team's App ID;
 //   - no appleTeamId, so Xcode offers the Personal Team instead of a team the account has left;
 //   - EAS Update off: the build is installed from Xcode and re-signed from Xcode;
 //   - Private Cloud Compute off through the plugin option, which wins over ROSTER_PCC_ENTITLEMENT:
@@ -20,7 +20,7 @@
 
 const VARIANT_FLAG = 'ROSTER_VARIANT';
 const SIDELOAD = 'sideload';
-const SIDELOAD_BUNDLE_IDENTIFIER = 'com.feelingmindful.roster.sideload';
+const SIDELOAD_BUNDLE_IDENTIFIER = 'ch.prokes.roster.sideload';
 const FOUNDATION_MODELS_PLUGIN = './modules/foundation-models/app.plugin.js';
 const SENTRY_PLUGIN = '@sentry/react-native/expo';
 

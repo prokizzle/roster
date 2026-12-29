@@ -103,6 +103,6 @@ describe('nightly background task', () => {
   it('uses the identifier the Swift side registers', () => {
     const swift = readFileSync(resolve(process.cwd(), 'modules/foundation-models/ios/Core/NightlyTaskLog.swift'), 'utf8');
     expect(swift).toContain(`nightlyTaskIdentifier = "${NIGHTLY_TASK_IDENTIFIER}"`);
-    expect(NIGHTLY_TASK_IDENTIFIER).toBe('com.feelingmindful.roster.nightly');
+    expect(NIGHTLY_TASK_IDENTIFIER).toBe('ch.prokes.roster.nightly');
   });
 });

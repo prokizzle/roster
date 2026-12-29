@@ -9,7 +9,7 @@ function emit(event: string, payload: unknown) {
 }
 
 const mockNative: NativeNightlyTask = {
-  identifier: 'com.feelingmindful.roster.nightly',
+  identifier: 'ch.prokes.roster.nightly',
   schedule: vi.fn(),
   cancel: vi.fn(),
   pendingRuns: vi.fn(),
@@ -144,7 +144,7 @@ describe('scheduleNightlyTask', () => {
 
 describe('identifier', () => {
   it('matches the native constant', () => {
-    expect(api.NIGHTLY_TASK_IDENTIFIER).toBe('com.feelingmindful.roster.nightly');
+    expect(api.NIGHTLY_TASK_IDENTIFIER).toBe('ch.prokes.roster.nightly');
     expect(mockNative.identifier).toBe(api.NIGHTLY_TASK_IDENTIFIER);
   });
 });

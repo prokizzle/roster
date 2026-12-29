@@ -4,7 +4,7 @@ import type { NativeNightlyTask, NightlyHandler, NightlyHandlerResult, NightlyLo
 export type * from './nightly-types';
 
 /** Mirrors `nightlyTaskIdentifier` in ios/Core/NightlyTaskLog.swift and the config plugin; plugin.test.ts pins all three. */
-export const NIGHTLY_TASK_IDENTIFIER = 'com.feelingmindful.roster.nightly';
+export const NIGHTLY_TASK_IDENTIFIER = 'ch.prokes.roster.nightly';
 
 let nativeModule: NativeNightlyTask | undefined;
 function native(): NativeNightlyTask {

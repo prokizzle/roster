@@ -41,10 +41,10 @@ import { fileURLToPath } from 'node:url';
 const APP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENV_LOCAL = join(APP_DIR, '.env.local');
 const STRIPPED = ['ROSTER_PCC_ENTITLEMENT', 'EXPO_PUBLIC_RC_IOS_KEY', 'EXPO_PUBLIC_SENTRY_DSN'];
-const SIDELOAD_BUNDLE_IDENTIFIER = 'com.feelingmindful.roster.sideload';
+const SIDELOAD_BUNDLE_IDENTIFIER = 'ch.prokes.roster.sideload';
 const PCC_ENTITLEMENT = 'com.apple.developer.private-cloud-compute';
 const DATA_PROTECTION_ENTITLEMENT = 'com.apple.developer.default-data-protection';
-const NIGHTLY_TASK_IDENTIFIER = 'com.feelingmindful.roster.nightly';
+const NIGHTLY_TASK_IDENTIFIER = 'ch.prokes.roster.nightly';
 
 const ENV_LOCAL_TEXT = `# Written by scripts/sideload-prebuild.mjs (goodparts-oak6). Delete this file to build the store
 # configuration again. Expo CLI loads it for prebuild and for Xcode's bundle phase.

@@ -77,7 +77,7 @@ as BecomingOne's packages do with Tuist.
 
 ## Nightly background task (goodparts-7si)
 
-One `BGProcessingTask`, identifier `com.feelingmindful.roster.nightly`, with
+One `BGProcessingTask`, identifier `ch.prokes.roster.nightly`, with
 `requiresExternalPower = true` and no network requirement (expo-background-task hardcodes external
 power off, hence the native registration). The production name is used from the start: the
 permitted list lives in Info.plist, so a rename later costs a store build.
@@ -103,7 +103,7 @@ Whether the model runs inside the task is open until goodparts-eqg's device nigh
 cannot, the nightly step moves to app open and the log says so.
 
 To exercise the task on a debug build, pause in the debugger after `scheduleNightlyTask()` and run
-`e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"com.feelingmindful.roster.nightly"]`.
+`e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"ch.prokes.roster.nightly"]`.
 
 ## Not here
 
