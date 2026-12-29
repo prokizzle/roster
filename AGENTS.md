@@ -12,6 +12,8 @@ Expo-API code.
 
 ## Identity
 - Slug `roster`, bundle id and Android package `com.feelingmindful.roster`, scheme `roster`.
+  The `com.feelingmindful.roster*` ids (bundle id, Android package, BGTask id) are legacy
+  identifiers kept because the App ID and its entitlements are registered to them.
 - The personal sideload build (goodparts-oak6, decision 012) is the variant `ROSTER_VARIANT=sideload`
   in `app.config.js`: bundle id `com.feelingmindful.roster.sideload`, no team, EAS Update off,
   PCC off, no Sentry plugin, and the paywall off through `EXPO_PUBLIC_ROSTER_FREE_EPISODES=1`

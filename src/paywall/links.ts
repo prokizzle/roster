@@ -5,7 +5,7 @@
  */
 export const PAYWALL_LINKS = {
   terms: 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
-  privacy: 'https://feelingmindful.com/apps/roster/privacy',
+  privacy: 'https://prokes.ch/roster/privacy',
 } as const;
 
 export type PaywallLink = keyof typeof PAYWALL_LINKS;

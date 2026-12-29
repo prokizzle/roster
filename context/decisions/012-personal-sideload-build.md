@@ -3,7 +3,7 @@
 **Status: Accepted 2026-11-06** (goodparts-oak6; Nick's direction of 2026-11-06)
 
 ## Context
-GoodParts, Simple Rituals, Shanks Awareness Training and BecomingOne are coming down, and with
+GoodParts, Simple Rituals, BecomingOne and the other apps are coming down, and with
 them the paid Apple Developer Program and the paid Expo plan. The Roster stays, for Nick alone.
 The internal TestFlight build this bead was scoped for needs the paid team: `com.feelingmindful.roster`
 is that team's App ID, the Private Cloud Compute entitlement was granted to it, and TestFlight
