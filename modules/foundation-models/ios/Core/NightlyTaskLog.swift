@@ -2,7 +2,7 @@ import Foundation
 
 /// The one background task The Roster registers (goodparts-7si). It is also what the config
 /// plugin writes into BGTaskSchedulerPermittedIdentifiers; app.plugin.js carries the same string.
-public let nightlyTaskIdentifier = "com.feelingmindful.roster.nightly"
+public let nightlyTaskIdentifier = "ch.prokes.roster.nightly"
 
 public enum NightlyTaskOutcome: String, Codable, Sendable, CaseIterable {
   /// JS finished the run and reported success.

@@ -49,7 +49,7 @@ path B (no backend) at about 55.
   account there is no account-deletion flow to build.
 - **The server work stays where it is.** The applied migrations (20261102000100,
   20261103000100), the no-op `delete_app_data('roster')` and bind-session's Apple audience for
-  `com.feelingmindful.roster` are harmless and stay. They are removed with goodparts-x8fz if the
+  the app's earlier bundle id are harmless and stay. They are removed with goodparts-x8fz if the
   project retires.
 
 ## Consequences

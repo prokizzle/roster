@@ -5,7 +5,7 @@
 ## Context
 GoodParts, Simple Rituals, BecomingOne and the other apps are coming down, and with
 them the paid Apple Developer Program and the paid Expo plan. The Roster stays, for Nick alone.
-The internal TestFlight build this bead was scoped for needs the paid team: `com.feelingmindful.roster`
+The internal TestFlight build this bead was scoped for needs the paid team: `ch.prokes.roster`
 is that team's App ID, the Private Cloud Compute entitlement was granted to it, and TestFlight
 itself is a program feature. Nick's phone needs a build that none of that touches.
 
@@ -15,7 +15,7 @@ itself is a program feature. Nick's phone needs a build that none of that touche
   `apps/roster/docs/sideload-runbook.md` is the procedure; Nick signs in to Xcode themself and no
   agent touches their Apple ID.
 - `app.config.js` wraps `app.json` and adds one variant, `ROSTER_VARIANT=sideload`: bundle id and
-  Android package `com.feelingmindful.roster.sideload`, no `appleTeamId`, `updates.enabled: false`,
+  Android package `ch.prokes.roster.sideload`, no `appleTeamId`, `updates.enabled: false`,
   the Foundation Models plugin with `privateCloudCompute: false` (the option wins over
   `ROSTER_PCC_ENTITLEMENT`), and no Sentry config plugin. Unset, it returns `app.json` byte for
   byte, so the store configuration and its fingerprint (489053df, 75 sources) do not move;

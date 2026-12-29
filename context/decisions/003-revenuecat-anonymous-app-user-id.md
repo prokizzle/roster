@@ -12,7 +12,7 @@ could then join one person's purchases across our apps. The episode is written o
 
 ## Decision
 - RevenueCat project `Roster` (`proj1e33eb68`) holds only this app. App Store app
-  `app56c22a22e9`, bundle `com.feelingmindful.roster`. Entitlement `episodes`
+  `app56c22a22e9`, bundle `ch.prokes.roster`. Entitlement `episodes`
   (`entl7e161a1066`).
 - Products, when App Store Connect allows them: subscription group "Roster Episodes" with
   `roster_episodes_monthly` (USD 4.99) and `roster_episodes_annual` (USD 29.99, 1-week free

@@ -7,8 +7,8 @@ project; only Nick signs in to Xcode, and no agent touches their Apple ID.
 
 ## What the build is
 
-- Bundle id `com.feelingmindful.roster.sideload`, from the `sideload` variant in `app.config.js`.
-  `com.feelingmindful.roster` belongs to the paid team's App ID, so a Personal Team cannot sign it.
+- Bundle id `ch.prokes.roster.sideload`, from the `sideload` variant in `app.config.js`.
+  `ch.prokes.roster` belongs to the paid team's App ID, so a Personal Team cannot sign it.
   The sideload is therefore a different app to iOS: it has its own data container. Nothing carries
   over from a TestFlight install of the Roster, and the two can sit on the phone side by side.
 - The episode is free. `EXPO_PUBLIC_ROSTER_FREE_EPISODES=1` is inlined at bundle time; RevenueCat
@@ -120,7 +120,7 @@ The bead's checklist, in the order the app presents it:
       voice eval panel runs its twelve synthetic weeks and reports the refusal rate.
 - [ ] Nightly `BGProcessingTask`: there is no screen for its log. Leave the phone on power overnight
       with a `pending` week, or trigger a run from Xcode's debugger with
-      `e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"com.feelingmindful.roster.nightly"]`
+      `e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"ch.prokes.roster.nightly"]`
       while attached. Then read the log: Xcode → Window → Devices and Simulators → the iPhone →
       Roster → ⋯ → Download Container; inside it,
       `AppData/Library/Application Support/roster/nightly-task.jsonl` holds one line per run, and the

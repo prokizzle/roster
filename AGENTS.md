@@ -11,11 +11,12 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
 Expo-API code.
 
 ## Identity
-- Slug `roster`, bundle id and Android package `com.feelingmindful.roster`, scheme `roster`.
-  The `com.feelingmindful.roster*` ids (bundle id, Android package, BGTask id) are legacy
-  identifiers kept because the App ID and its entitlements are registered to them.
+- Slug `roster`, bundle id and Android package `ch.prokes.roster`, scheme `roster`.
+  The `ch.prokes.roster*` ids (bundle id, Android package, BGTask id) replaced the earlier
+  company-prefixed ids. The App ID and its entitlements must be registered to the new ids, and an
+  installed sideload must be removed and reinstalled.
 - The personal sideload build (goodparts-oak6, decision 012) is the variant `ROSTER_VARIANT=sideload`
-  in `app.config.js`: bundle id `com.feelingmindful.roster.sideload`, no team, EAS Update off,
+  in `app.config.js`: bundle id `ch.prokes.roster.sideload`, no team, EAS Update off,
   PCC off, no Sentry plugin, and the paywall off through `EXPO_PUBLIC_ROSTER_FREE_EPISODES=1`
   (`src/config/free-episodes.ts`). `scripts/sideload-prebuild.mjs` prepares its Xcode project and
   `docs/sideload-runbook.md` is the install and 7-day re-sign procedure. Unset, `app.config.js`
@@ -51,7 +52,7 @@ only under `context/`. It does not run the Swift tests.
 `modules/foundation-models/`: Apple Foundation Models (on-device and Private Cloud Compute) with a
 JSON-Schema-guided `respond`, typed errors, and the PCC entitlement behind a flag that defaults off
 (`README.md` there; decision 002). The same module registers the nightly `BGProcessingTask`
-(`com.feelingmindful.roster.nightly`, external power required) and logs its runs on the phone.
+(`ch.prokes.roster.nightly`, external power required) and logs its runs on the phone.
 
 ## Copy and the voice (goodparts-9yfm, decision 010)
 Every user-facing string lives in `src/copy/`, one bundle per surface, re-exported from

@@ -144,5 +144,5 @@ private final class Harness: @unchecked Sendable {
 }
 
 @Test func theIdentifierIsTheProductionName() {
-  #expect(nightlyTaskIdentifier == "com.feelingmindful.roster.nightly")
+  #expect(nightlyTaskIdentifier == "ch.prokes.roster.nightly")
 }
